@@ -37,6 +37,22 @@ body {
 [hidden] { display: none !important; }
 
 header { margin-bottom: 10px; }
+.header-row { display: flex; align-items: center; justify-content: space-between; }
+.power { display: flex; align-items: center; gap: 7px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
+.power input { position: absolute; opacity: 0; pointer-events: none; }
+.power .track {
+  width: 34px; height: 20px; border-radius: 10px; background: var(--line);
+  position: relative; transition: background 0.15s;
+}
+.power .thumb {
+  position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.3); transition: left 0.15s;
+}
+.power input:checked + .track { background: var(--accent); }
+.power input:checked + .track .thumb { left: 16px; }
+.power input:checked ~ #powerLabel { color: var(--accent); }
+.power input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+main.off { opacity: 0.4; pointer-events: none; filter: grayscale(0.6); }
 .brand { font-weight: 700; font-size: 16px; color: var(--accent); }
 .title {
   color: var(--muted);

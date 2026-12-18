@@ -3,7 +3,12 @@
 A Chrome extension for practicing music. Change the pitch and speed of any song
 or video, loop the hard parts, and shape the sound with an EQ.
 
-## What it does (version 0.2)
+## What it does (version 0.3)
+
+- **Power switch:** turn SloMo off in every tab with one click (top of the
+  side panel). Videos then play with their original pitch, speed and sound;
+  your settings are kept for when you turn it back on. The toolbar button shows
+  OFF while it's off.
 
 - **Pitch:** shift up or down by up to 12 semitones, with fine-tuning in cents.
   The speed stays the same, and voices keep sounding natural instead of like
@@ -21,7 +26,7 @@ or video, loop the hard parts, and shape the sound with an EQ.
   your computer.
 - **Side panel:** the controls stay open next to the page.
 - **Keyboard shortcuts:** Alt+Shift+↑/↓ for pitch, Alt+Shift+→/← for speed.
-  Loop on/off, formant on/off and reset can be given keys at `chrome://extensions/shortcuts`.
+  Power, loop on/off, formant on/off and reset can be given keys at `chrome://extensions/shortcuts`.
 
 ## Install (developer mode)
 
@@ -56,7 +61,13 @@ page.
 
 ## How it works
 
-- `src/dsp/pitch-shifter.js`: a phase-vocoder pitch shifter with phase
+- `vendor/signalsmith-stretch/`: [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/)
+  by Geraint Luff / Signalsmith Audio (MIT licence), the main pitch and formant
+  engine. It runs as WebAssembly on Chrome's audio thread and adds about 120 ms
+  of delay while pitch or formant is changed. The side panel footer shows which
+  engine is running.
+- `src/dsp/pitch-shifter.js`: SloMo's own backup engine, used on sites that
+  block WebAssembly: a phase-vocoder pitch shifter with phase
   locking around spectral peaks. It measures each moment's spectral envelope
   (cepstral smoothing) and puts it back after shifting, so formants stay where
   they were. It adds about 32 ms of delay, and only while pitch or formant is

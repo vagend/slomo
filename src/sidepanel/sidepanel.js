@@ -56,7 +56,24 @@ function fmtTime(t, decimals = 0) {
 const signed = (n) => (n > 0 ? '+' + n : String(n));
 const formantText = (n) => (n === 0 ? 'Natural' : signed(n));
 
-$('version').textContent = `SloMo v${chrome.runtime.getManifest().version}`;
+const VERSION = `SloMo v${chrome.runtime.getManifest().version}`;
+const ENGINE_NAMES = { signalsmith: 'Signalsmith engine', worklet: 'basic engine', script: 'basic engine (slow mode)' };
+$('version').textContent = VERSION;
+
+// ---------- power switch ----------
+
+let powerOn = true;
+function showPower() {
+  $('power').checked = powerOn;
+  $('powerLabel').textContent = powerOn ? 'On' : 'Off';
+  $('controls').classList.toggle('off', !powerOn);
+  $('offNotice').hidden = powerOn;
+}
+chrome.storage.local.get('enabled').then((got) => { powerOn = got.enabled !== false; showPower(); });
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.enabled) { powerOn = changes.enabled.newValue !== false; showPower(); }
+});
+$('power').addEventListener('change', (e) => chrome.storage.local.set({ enabled: e.target.checked }));
 
 // Don't overwrite a control the user is touching right now.
 function setValue(el, value) {
@@ -78,6 +95,10 @@ function render(state) {
   $('title').textContent = st ? st.title : '';
   if (!st) return;
   const s = st.settings;
+
+  // which pitch engine is running (only known once pitch/EQ has been used)
+  const engine = ENGINE_NAMES[st.audio.mode];
+  $('version').textContent = engine ? `${VERSION} \u00b7 ${engine}` : VERSION;
 
   // notice about pitch/EQ availability
   const message = st.audio.message;

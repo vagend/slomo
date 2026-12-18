@@ -26,14 +26,21 @@
     return 'This site streams its audio from another server that doesn\u2019t allow changes, so pitch and EQ can\u2019t be used here. Speed and loops still work.';
   }
 
+  const SIGNALSMITH_URL = chrome.runtime.getURL('vendor/signalsmith-stretch/SignalsmithStretch.mjs');
+
+  const withTimeout = (promise, ms) =>
+    Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), ms))]);
+
   class AudioEngine {
     constructor() {
       this.ctx = null;
       this.sources = new WeakMap(); // media element -> MediaElementSourceNode
-      this.ratio = 1;
-      this.formant = 1;
+      this.pitch = { semitones: 0, formantOn: true, formant: 0 };
       this.eq = { low: 0, mid: 0, high: 0 };
-      this.mode = null; // 'worklet' or 'script'
+      this.bypassed = false;
+      // 'signalsmith' (best), 'worklet' (our own shifter), or 'script'
+      // (our own shifter on the main thread, for sites that block worklets)
+      this.mode = null;
       this.setupPromise = null;
     }
 
@@ -43,6 +50,7 @@
 
     async setup() {
       const ctx = new AudioContext({ latencyHint: 'interactive' });
+      this.ctx = ctx;
       this.input = ctx.createGain();
 
       this.low = ctx.createBiquadFilter();
@@ -59,33 +67,59 @@
       this.mid.connect(this.high);
       this.high.connect(ctx.destination);
 
+      this.shifter = (await this.trySignalsmith()) || (await this.tryOwnWorklet()) || this.ownScriptProcessor();
+      this.applyPitch();
+      this.route();
+    }
+
+    // Signalsmith Stretch (MIT licence): high-quality pitch shifting with
+    // formant correction. Needs WebAssembly, which some sites block.
+    async trySignalsmith() {
       try {
-        // Some sites' security rules block loading worklets; fall back if so.
-        await ctx.audioWorklet.addModule(PITCH_SHIFTER_URL);
-        await ctx.audioWorklet.addModule(WORKLET_URL);
-        this.shifter = new AudioWorkletNode(ctx, 'pitch-shift', {
+        const { default: SignalsmithStretch } = await import(SIGNALSMITH_URL);
+        SignalsmithStretch.moduleUrl = SIGNALSMITH_URL;
+        const node = await withTimeout(SignalsmithStretch(this.ctx, {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          outputChannelCount: [2],
+        }), 4000);
+        this.mode = 'signalsmith';
+        return node;
+      } catch {
+        return null;
+      }
+    }
+
+    async tryOwnWorklet() {
+      try {
+        await this.ctx.audioWorklet.addModule(PITCH_SHIFTER_URL);
+        await this.ctx.audioWorklet.addModule(WORKLET_URL);
+        const node = new AudioWorkletNode(this.ctx, 'pitch-shift', {
           numberOfInputs: 1,
           numberOfOutputs: 1,
           outputChannelCount: [2],
         });
-        this.shifter.parameters.get('ratio').value = this.ratio;
-        this.shifter.parameters.get('formant').value = this.formant;
         this.mode = 'worklet';
-      } catch (err) {
-        const node = ctx.createScriptProcessor(2048, 2, 2);
-        const shifters = [new PitchShifter(2048, 4, ctx.sampleRate), new PitchShifter(2048, 4, ctx.sampleRate)];
-        node.onaudioprocess = (e) => {
-          const inBuf = e.inputBuffer, outBuf = e.outputBuffer;
-          for (let c = 0; c < outBuf.numberOfChannels; c++) {
-            const src = inBuf.getChannelData(Math.min(c, inBuf.numberOfChannels - 1));
-            shifters[c].process(src, outBuf.getChannelData(c), this.ratio, this.formant);
-          }
-        };
-        this.shifter = node;
-        this.mode = 'script';
+        return node;
+      } catch {
+        return null;
       }
-      this.ctx = ctx;
-      this.route();
+    }
+
+    ownScriptProcessor() {
+      const node = this.ctx.createScriptProcessor(2048, 2, 2);
+      const sr = this.ctx.sampleRate;
+      const shifters = [new PitchShifter(2048, 4, sr), new PitchShifter(2048, 4, sr)];
+      node.onaudioprocess = (e) => {
+        const inBuf = e.inputBuffer, outBuf = e.outputBuffer;
+        const { ratio, formantRatio } = this.ratios();
+        for (let c = 0; c < outBuf.numberOfChannels; c++) {
+          const src = inBuf.getChannelData(Math.min(c, inBuf.numberOfChannels - 1));
+          shifters[c].process(src, outBuf.getChannelData(c), ratio, formantRatio);
+        }
+      };
+      this.mode = 'script';
+      return node;
     }
 
     // Returns null on success or a message saying why it can't work.
@@ -109,34 +143,71 @@
       return null;
     }
 
+    // Our own shifter works with ratios.
+    ratios() {
+      const { semitones, formantOn, formant } = this.pitch;
+      const ratio = Math.pow(2, semitones / 12);
+      return { ratio, formantRatio: formantOn ? Math.pow(2, formant / 12) : ratio };
+    }
+
     // Skip the pitch shifter entirely when pitch and formant are unchanged:
-    // cleanest sound.
+    // cleanest sound, no delay.
     shifting() {
-      return this.ratio !== 1 || this.formant !== 1;
+      const { semitones, formantOn, formant } = this.pitch;
+      return !this.bypassed && (semitones !== 0 || (formantOn && formant !== 0));
     }
 
     route() {
       if (!this.ctx) return;
       this.input.disconnect();
       this.shifter.disconnect();
-      if (this.shifting()) {
+      if (this.bypassed) {
+        this.input.connect(this.ctx.destination); // power off: original sound
+      } else if (this.shifting()) {
         this.input.connect(this.shifter);
         this.shifter.connect(this.low);
       } else {
         this.input.connect(this.low);
       }
+      if (this.mode === 'signalsmith') {
+        // only spend CPU on it while it's in use
+        this.shifter.schedule({ active: this.shifting() });
+      }
     }
 
-    // ratio: pitch change. formant: where formants go (1 = natural voice).
-    setPitch(ratio, formant = 1) {
-      const wasShifting = this.shifting();
-      this.ratio = ratio;
-      this.formant = formant;
-      if (this.mode === 'worklet' && this.ctx) {
-        this.shifter.parameters.get('ratio').setValueAtTime(ratio, this.ctx.currentTime);
-        this.shifter.parameters.get('formant').setValueAtTime(formant, this.ctx.currentTime);
+    applyPitch() {
+      if (!this.ctx) return;
+      if (this.mode === 'signalsmith') {
+        const { semitones, formantOn, formant } = this.pitch;
+        this.shifter.schedule({
+          semitones,
+          formantCompensation: formantOn,
+          formantSemitones: formantOn ? formant : 0,
+          formantBaseHz: 0, // track the voice's pitch automatically
+        });
+      } else if (this.mode === 'worklet') {
+        const { ratio, formantRatio } = this.ratios();
+        const t = this.ctx.currentTime;
+        this.shifter.parameters.get('ratio').setValueAtTime(ratio, t);
+        this.shifter.parameters.get('formant').setValueAtTime(formantRatio, t);
       }
+      // 'script' mode reads this.pitch directly
+    }
+
+    // semitones may include cents (e.g. 2.15). formantOn: keep voices
+    // natural. formant: extra formant shift in semitones.
+    setPitch(pitch) {
+      const wasShifting = this.shifting();
+      this.pitch = { ...pitch };
+      this.applyPitch();
       if (wasShifting !== this.shifting()) this.route();
+    }
+
+    // Power switch: pass the original sound straight through.
+    setBypass(bypassed) {
+      if (this.bypassed === bypassed) return;
+      this.bypassed = bypassed;
+      this.route();
     }
 
     setEq(eq) {

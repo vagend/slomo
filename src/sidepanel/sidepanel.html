@@ -8,9 +8,18 @@
 </head>
 <body>
   <header>
-    <div class="brand">SloMo</div>
+    <div class="header-row">
+      <div class="brand">SloMo</div>
+      <label class="power" title="Turn SloMo on or off in every tab">
+        <input id="power" type="checkbox" role="switch" checked>
+        <span class="track"><span class="thumb"></span></span>
+        <span id="powerLabel">On</span>
+      </label>
+    </div>
     <div id="title" class="title"></div>
   </header>
+
+  <div id="offNotice" class="notice off-notice" hidden>SloMo is off. Videos play normally, with their original pitch, speed and sound. Your settings are kept for when you turn it back on.</div>
 
   <div id="empty" class="empty" hidden>
     <p><strong>No video or audio found on this tab.</strong></p>

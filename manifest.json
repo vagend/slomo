@@ -1,10 +1,13 @@
 {
   "manifest_version": 3,
   "name": "SloMo",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Change the pitch and speed of any song or video, loop the hard parts, and shape the sound with an EQ. Made for practicing music.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "sidePanel"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
   "background": {
     "service_worker": "src/background/background.js",
     "type": "module"
@@ -36,7 +39,11 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["src/dsp/pitch-shifter.js", "src/dsp/pitch-worklet.js"],
+      "resources": [
+        "src/dsp/pitch-shifter.js",
+        "src/dsp/pitch-worklet.js",
+        "vendor/signalsmith-stretch/SignalsmithStretch.mjs"
+      ],
       "matches": ["<all_urls>"]
     }
   ],
@@ -59,6 +66,9 @@
     },
     "toggle-loop": {
       "description": "Turn the loop on or off"
+    },
+    "toggle-power": {
+      "description": "Turn SloMo on or off"
     },
     "toggle-formant": {
       "description": "Turn formant correction on or off"

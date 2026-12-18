@@ -37,14 +37,14 @@
   let loadingSong = null; // promise while saved settings load
   let ownRateChange = false;
   let myTabId = null;
+  let enabled = true; // the power switch (shared by all tabs)
 
   if (isExtensionPage && chrome.tabs && chrome.tabs.getCurrent) {
     chrome.tabs.getCurrent((tab) => { myTabId = tab ? tab.id : null; });
   }
 
   const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
-  const pitchRatio = () => Math.pow(2, (s.semitones * 100 + s.cents) / 1200);
-  const formantRatio = () => (s.formantOn ? Math.pow(2, s.formant / 12) : pitchRatio());
+  const pitchChanged = () => s.semitones !== 0 || s.cents !== 0 || (s.formantOn && s.formant !== 0);
   const eqIsFlat = () => s.eq.low === 0 && s.eq.mid === 0 && s.eq.high === 0;
 
   // ---------- finding the media element ----------
@@ -148,16 +148,17 @@
   function applySpeed() {
     if (!media) return;
     media.preservesPitch = true;
-    if (Math.abs(media.playbackRate - s.speed) > 1e-4) {
+    const target = enabled ? s.speed : 1;
+    if (Math.abs(media.playbackRate - target) > 1e-4) {
       ownRateChange = true;
-      media.playbackRate = s.speed;
+      media.playbackRate = target;
     }
   }
 
   // If the site itself changes the speed (its own speed menu), follow it.
   function onRateChange() {
     if (ownRateChange) { ownRateChange = false; return; }
-    if (!media) return;
+    if (!media || !enabled) return;
     const rate = media.playbackRate;
     if (Math.abs(rate - s.speed) > 1e-4 && rate >= LIMITS.speed[0] && rate <= LIMITS.speed[1]) {
       s.speed = rate;
@@ -167,17 +168,34 @@
 
   async function applyAudio() {
     if (!media) return;
-    const needed = pitchRatio() !== 1 || (s.formantOn && s.formant !== 0) || !eqIsFlat();
-    if (needed || engine.isAttached(media)) {
+    if (!enabled) {
+      engine.setBypass(true);
+      audioMessage = null;
+      return;
+    }
+    if (pitchChanged() || !eqIsFlat() || engine.isAttached(media)) {
       const problem = await engine.attach(media);
       audioMessage = problem;
       if (problem) return;
     } else {
       audioMessage = null;
     }
-    engine.setPitch(pitchRatio(), formantRatio());
+    engine.setBypass(false);
+    engine.setPitch({ semitones: s.semitones + s.cents / 100, formantOn: s.formantOn, formant: s.formant });
     engine.setEq(s.eq);
   }
+
+  // ---------- power switch ----------
+
+  function setEnabled(on) {
+    if (on === enabled) return;
+    enabled = on;
+    applyAll();
+  }
+  chrome.storage.local.get('enabled').then((got) => setEnabled(got.enabled !== false), () => {});
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.enabled) setEnabled(changes.enabled.newValue !== false);
+  });
 
   async function applyAll() {
     applySpeed();
@@ -187,7 +205,7 @@
   // ---------- loops ----------
 
   setInterval(() => {
-    if (!media || !s.loopOn || s.a == null || s.b == null || s.b <= s.a) return;
+    if (!media || !enabled || !s.loopOn || s.a == null || s.b == null || s.b <= s.a) return;
     if (media.paused || media.seeking) return;
     if (media.currentTime >= s.b) media.currentTime = s.a;
   }, 15);
@@ -238,6 +256,7 @@
 
   // Keyboard shortcuts, forwarded by the background script.
   async function runCommand(name) {
+    if (!enabled) return;
     switch (name) {
       case 'pitch-up': return applyPatch({ semitones: s.semitones + 1 });
       case 'pitch-down': return applyPatch({ semitones: s.semitones - 1 });
@@ -259,6 +278,7 @@
       duration: Number.isFinite(media.duration) ? media.duration : 0,
       paused: media.paused,
       settings: s,
+      enabled,
       audio: {
         message: audioMessage,
         blocked: KS.blockedReason(media),
