@@ -43,6 +43,21 @@
     chrome.tabs.getCurrent((tab) => { myTabId = tab ? tab.id : null; });
   }
 
+  // Hooks for other modules (lyrics.js): read-only access to what's playing,
+  // change notifications, and extra message types.
+  const listeners = { song: [], power: [] };
+  const emit = (name) => listeners[name].forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
+  KS.page = {
+    media: () => media,
+    songKey: () => songKey,
+    enabled: () => enabled,
+    // how far the sound we play lags behind the picture (pitch engine delay)
+    audioDelay: () => engine.audioDelay(),
+    on: (name, fn) => listeners[name].push(fn),
+    handlers: {}, // msg.type -> async (msg) => void
+    extraState: {}, // name -> () => value, merged into the state
+  };
+
   const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
   const pitchChanged = () => s.semitones !== 0 || s.cents !== 0 || (s.formantOn && s.formant !== 0);
   const eqIsFlat = () => s.eq.low === 0 && s.eq.mid === 0 && s.eq.high === 0;
@@ -114,6 +129,7 @@
     }
     songKey = key;
     loadingSong = loadSong(key);
+    emit('song');
   }
 
   async function loadSong(key) {
@@ -191,6 +207,7 @@
     if (on === enabled) return;
     enabled = on;
     applyAll();
+    emit('power');
   }
   chrome.storage.local.get('enabled').then((got) => setEnabled(got.enabled !== false), () => {});
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -285,6 +302,7 @@
         active: engine.isAttached(media),
         mode: engine.mode,
       },
+      ...Object.fromEntries(Object.entries(KS.page.extraState).map(([k, fn]) => [k, fn()])),
     };
   }
 
@@ -295,7 +313,9 @@
       case 'set': await applyPatch(msg.patch || {}); break;
       case 'transport': transport(msg.action, msg.value); break;
       case 'command': await runCommand(msg.name); break;
-      default: return null;
+      default:
+        if (!KS.page.handlers[msg.type]) return null;
+        await KS.page.handlers[msg.type](msg);
     }
     return state();
   }

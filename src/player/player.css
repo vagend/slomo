@@ -13,4 +13,5 @@ h1 { color: var(--accent); margin-bottom: 4px; }
 .drop input { display: none; }
 .now { font-weight: 600; margin-bottom: 8px; }
 video { width: 100%; max-height: 60vh; background: #000; border-radius: 8px; }
-video.audio-only { height: 54px; background: transparent; }
+/* audio files: a black stage so lyrics have somewhere to show */
+video.audio-only { aspect-ratio: 16 / 9; height: auto; }

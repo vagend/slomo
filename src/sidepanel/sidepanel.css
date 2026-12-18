@@ -185,3 +185,64 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 
 footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 13px; }
 .version { width: 100%; text-align: center; color: var(--muted); font-size: 11px; margin-top: 6px; }
+
+/* ---------- tabs ---------- */
+.tabs { display: flex; gap: 4px; margin: 0 0 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px; }
+.tabs button { flex: 1; border: none; background: none; font-weight: 600; color: var(--muted); padding: 6px; }
+.tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+main#lyricsTab.off { opacity: 0.4; pointer-events: none; filter: grayscale(0.6); }
+
+/* ---------- lyrics ---------- */
+.small { font-size: 12px; }
+.status { margin: 0 0 8px; font-size: 13px; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+button.danger { color: #c62828; }
+@media (prefers-color-scheme: dark) { button.danger { color: #ff8a80; } }
+button.wide { width: 100%; margin-top: 8px; }
+kbd { font: 11px ui-monospace, monospace; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; opacity: 0.75; }
+
+.form-grid { display: grid; gap: 6px; }
+.form-grid label { display: grid; grid-template-columns: 50px 1fr; align-items: center; font-size: 13px; }
+input[type=text], textarea {
+  font: inherit; color: var(--text); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; min-width: 0;
+}
+textarea { width: 100%; resize: vertical; font-size: 13px; }
+
+.results { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.results li { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; }
+.results .ri { flex: 1; min-width: 0; }
+.results .rt { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.results .rs { font-size: 11px; color: var(--muted); }
+
+.tap-card { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 8px 0; text-align: center; }
+.tap-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.tap-line { font-size: 17px; font-weight: 700; margin: 4px 0; }
+.tap-after { font-size: 12px; color: var(--muted); }
+.tap-btn { width: 100%; padding: 12px; font-size: 16px; }
+
+.offset-row { display: flex; align-items: center; gap: 6px; }
+.offset-row button { font-size: 12px; padding: 4px 7px; }
+.offset-value { flex: 1; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.line-list { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; position: relative; }
+.line-list li { display: flex; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.line-list li:hover { background: var(--bg); }
+.line-list .lt { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; min-width: 42px; padding-top: 2px; }
+.line-list li.current { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.line-list li.tap { outline: 2px solid var(--accent); background: var(--accent-soft); }
+
+#presetButtons { margin: 0 0 10px; }
+#presetButtons .metal-btn { font-family: "Impact", "Arial Black", sans-serif; letter-spacing: 0.03em; }
+#presetButtons .poster-btn { text-transform: uppercase; letter-spacing: 0.05em; }
+.seg { display: flex; margin-top: 8px; }
+.seg button { flex: 1; border-radius: 0; font-size: 12px; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; }
+.seg button + button { border-left: none; }
+.seg button.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-soft); }
+.checks { display: flex; gap: 14px; margin-top: 8px; font-size: 13px; }
+.checks .check { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.checks input { accent-color: var(--accent); }
+#presetButtons { gap: 4px; }
+#presetButtons button { padding: 4px 2px; font-size: 12px; min-width: 0; }

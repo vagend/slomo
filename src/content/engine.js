@@ -42,6 +42,12 @@
       // (our own shifter on the main thread, for sites that block worklets)
       this.mode = null;
       this.setupPromise = null;
+      this.latency = 0; // seconds of delay the pitch shifter adds
+    }
+
+    // How far the sound lags the picture right now.
+    audioDelay() {
+      return this.shifting() ? this.latency : 0;
     }
 
     isAttached(media) {
@@ -84,6 +90,7 @@
           outputChannelCount: [2],
         }), 4000);
         this.mode = 'signalsmith';
+        this.latency = await withTimeout(node.latency(), 2000).catch(() => 0.12);
         return node;
       } catch {
         return null;
@@ -100,6 +107,7 @@
           outputChannelCount: [2],
         });
         this.mode = 'worklet';
+        this.latency = 1536 / this.ctx.sampleRate;
         return node;
       } catch {
         return null;
@@ -119,6 +127,7 @@
         }
       };
       this.mode = 'script';
+      this.latency = (1536 + 2048) / this.ctx.sampleRate;
       return node;
     }
 

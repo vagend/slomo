@@ -3,7 +3,7 @@
 A Chrome extension for practicing music. Change the pitch and speed of any song
 or video, loop the hard parts, and shape the sound with an EQ.
 
-## What it does (version 0.3)
+## What it does (version 0.4)
 
 - **Power switch:** turn SloMo off in every tab with one click (top of the
   side panel). Videos then play with their original pitch, speed and sound;
@@ -20,6 +20,18 @@ or video, loop the hard parts, and shape the sound with an EQ.
 - **Loops:** set A and B points (buttons, drag on the timeline, or nudge by
   0.1 s), and save as many named loops per song as you like.
 - **Equalizer:** bass, mid and treble, ±12 dB.
+- **Lyrics on the video** (Lyrics tab):
+  - Find synced lyrics on [LRCLIB](https://lrclib.net), a free lyrics
+    database. Artist and song are filled in from the video title.
+  - Or paste your own (plain text or `.lrc`), or open an `.lrc` file, and tap
+    Space as each line starts to sync them. Backspace undoes a tap.
+  - Nudge all lines earlier or later, re-sync parts, and save the result as an
+    `.lrc` file.
+  - Five looks (Clean, Karaoke, Boxed, Metal, Poster), size, position, next
+    line, all caps, and a "dim video" slider for a lyric-video look. Works in
+    YouTube fullscreen, follows speed and loops, and allows for the pitch
+    engine's delay.
+  - Lyrics are saved per song.
 - **Remembers each song:** pitch, speed, EQ and loops are saved per video or
   file and come back the next time you open it.
 - **Local files:** a built-in player for MP3, WAV, M4A, MP4 and other files on
@@ -59,6 +71,11 @@ The first time you change the pitch or EQ on a page, the browser may ask you to
 click the page once. Browsers block sound changes until you interact with a
 page.
 
+## Privacy
+
+SloMo only talks to the internet when you search for lyrics: it then sends the
+artist and song name to lrclib.net. Everything else stays in your browser.
+
 ## How it works
 
 - `vendor/signalsmith-stretch/`: [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/)
@@ -77,6 +94,12 @@ page.
   back to a ScriptProcessor running the same code.
 - `src/content/`: finds the playing media on a page and applies the settings.
   Speed uses the browser's own pitch-preserving playback rate.
+- `src/content/lyrics.js`: stores lyrics per song, tap-to-sync, and draws the
+  lyrics over the video.
+- `src/shared/lyrics-util.js`: LRC reading/writing, guessing artist and song
+  from a title, LRCLIB search.
+- `fonts/`: Metal Mania and Bebas Neue (SIL Open Font License, see the OFL
+  files) for the Metal and Poster looks.
 - `src/sidepanel/`: the side panel UI.
 - `src/player/`: the local file player.
 - `src/background/`: opens the side panel and handles keyboard shortcuts.

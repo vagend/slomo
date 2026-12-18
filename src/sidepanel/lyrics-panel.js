@@ -1,0 +1,346 @@
+// The side panel's Lyrics tab. sidepanel.js owns the connection to the page;
+// we get its state through 'slomo-state' events and talk through
+// window.SloMoPanel.send().
+
+import { parseLyrics, toLrc, guessSong, searchLyrics, formatLrcTime } from '../shared/lyrics-util.js';
+
+const $ = (id) => document.getElementById(id);
+const panel = () => window.SloMoPanel;
+
+let ly = null; // lyrics summary from the page
+let lines = []; // all lines (fetched when the version changes)
+let linesVersion = -1;
+let songKey = null;
+let guessedFor = null; // song the Find boxes were filled in for
+let showFind = false; // "Find other" / "Edit" opened while lyrics exist
+let showPaste = false;
+let renderedList = '';
+
+const DEFAULT_STYLE = { show: true, preset: 'clean', size: 100, position: 'bottom', showNext: true, caps: false, dim: 0 };
+let style = { ...DEFAULT_STYLE };
+
+const send = (msg) => panel().send(msg);
+
+function fmt(t) {
+  if (t == null) return '\u2013:\u2013\u2013';
+  const m = Math.floor(t / 60);
+  const s = t - m * 60;
+  return `${m}:${s.toFixed(1).padStart(4, '0')}`;
+}
+
+// ---------- following the page ----------
+
+window.addEventListener('slomo-state', (e) => {
+  const st = e.detail;
+  if (!st || !st.lyrics) { ly = null; return; }
+  if (st.key !== songKey) {
+    songKey = st.key;
+    showFind = showPaste = false;
+    $('findResults').textContent = '';
+    $('findStatus').hidden = true;
+    $('pasteText').value = '';
+    linesVersion = -1;
+    renderedList = '';
+  }
+  ly = st.lyrics;
+  if (ly.lines) {
+    lines = ly.lines;
+    linesVersion = ly.version;
+    renderedList = '';
+  } else if (ly.version !== linesVersion && panel().tab === 'lyrics') {
+    linesVersion = ly.version; // ask once; the answer arrives with the lines
+    send({ type: 'lyricsGet' });
+  }
+  if (panel().tab === 'lyrics') render(st);
+});
+
+window.addEventListener('slomo-tab', (e) => {
+  if (e.detail === 'lyrics' && panel().state) {
+    linesVersion = -1;
+    send({ type: 'lyricsGet' });
+  }
+});
+
+// ---------- rendering ----------
+
+function render(st) {
+  const has = ly.has;
+  const synced = ly.synced;
+
+  // status line
+  let status = 'No lyrics for this song yet. Find them below, or paste your own.';
+  if (has) {
+    const name = ly.meta && (ly.meta.track || ly.meta.artist)
+      ? `${ly.meta.artist || ''}${ly.meta.artist && ly.meta.track ? ' \u2013 ' : ''}${ly.meta.track || ''}`
+      : 'Your lyrics';
+    const from = ly.source === 'lrclib' ? 'from LRCLIB' : 'added by you';
+    status = synced === ly.count
+      ? `${name}, ${from}. All ${ly.count} lines synced.`
+      : `${name}, ${from}. ${synced} of ${ly.count} lines synced.`;
+  }
+  $('lyricsStatus').textContent = status;
+  $('lyricsActions').hidden = !has;
+
+  // find / paste: always when there are no lyrics, on request otherwise
+  $('lyricsFind').hidden = has && !showFind;
+  $('lyricsPaste').hidden = has && !showPaste;
+  if (guessedFor !== songKey && ly.mediaInfo) {
+    guessedFor = songKey;
+    const guess = guessSong(ly.mediaInfo);
+    $('findArtist').value = (ly.meta && ly.meta.artist) || guess.artist;
+    $('findTrack').value = (ly.meta && ly.meta.track) || guess.track;
+  }
+
+  // sync
+  $('lyricsSync').hidden = !has;
+  const tapping = has && ly.tapIndex != null;
+  $('syncActive').hidden = !tapping;
+  $('syncIdle').hidden = tapping;
+  if (tapping && lines.length) {
+    const line = lines[ly.tapIndex];
+    $('tapLine').textContent = line ? line.text || '(instrumental break)' : '';
+    const after = lines[ly.tapIndex + 1];
+    $('tapAfter').textContent = after ? `then: ${after.text}` : 'last line';
+  }
+
+  // timing
+  $('lyricsTiming').hidden = !has || synced === 0;
+  $('offsetValue').textContent = `${ly.offset > 0 ? '+' : ''}${ly.offset.toFixed(1)} s`;
+
+  // lines
+  $('lyricsLines').hidden = !has;
+  $('linesHint').textContent = tapping ? 'Click a line to sync from there' : 'Click a line to jump there';
+  renderLines();
+  highlightLines(st);
+}
+
+function renderLines() {
+  const key = `${linesVersion}:${songKey}`;
+  if (key === renderedList) return;
+  renderedList = key;
+  const list = $('lineList');
+  list.textContent = '';
+  lines.forEach((line, i) => {
+    const li = document.createElement('li');
+    li.dataset.index = i;
+    const time = document.createElement('span');
+    time.className = 'lt';
+    time.textContent = fmt(line.t);
+    const text = document.createElement('span');
+    text.className = 'tx';
+    text.textContent = line.text || '\u266A';
+    li.append(time, text);
+    li.addEventListener('click', () => {
+      if (ly.tapIndex != null) send({ type: 'lyricsSyncFrom', index: i });
+      else if (line.t != null) send({ type: 'transport', action: 'seek', value: line.t + (ly.offset || 0) });
+    });
+    list.append(li);
+  });
+}
+
+let lastHighlight = null;
+function highlightLines() {
+  const list = $('lineList');
+  const cur = ly.current;
+  const tap = ly.tapIndex;
+  const sig = `${cur}:${tap}:${renderedList}`;
+  if (sig === lastHighlight) return;
+  lastHighlight = sig;
+  for (const li of list.children) {
+    const i = Number(li.dataset.index);
+    li.classList.toggle('current', i === cur && tap == null);
+    li.classList.toggle('tap', i === tap);
+  }
+  const focus = list.querySelector(tap != null ? '.tap' : '.current');
+  if (focus) {
+    const top = focus.offsetTop - list.offsetTop - list.clientHeight / 2 + focus.clientHeight / 2;
+    list.scrollTo({ top, behavior: 'smooth' });
+  }
+}
+
+// ---------- finding lyrics ----------
+
+async function search() {
+  const artist = $('findArtist').value.trim();
+  const track = $('findTrack').value.trim();
+  if (!artist && !track) return;
+  const status = $('findStatus');
+  const results = $('findResults');
+  status.hidden = false;
+  status.textContent = 'Searching\u2026';
+  results.textContent = '';
+  let found;
+  try {
+    const st = panel().state;
+    found = await searchLyrics({ artist, track, duration: st ? st.duration : 0 });
+  } catch (err) {
+    status.textContent = `Couldn't reach LRCLIB (${err.message}). Check your internet connection and try again.`;
+    return;
+  }
+  if (!found.length) {
+    status.textContent = 'No lyrics found. Try a shorter song name, check the spelling, or paste your own below.';
+    return;
+  }
+  status.textContent = `${found.length} found. Synced ones (with timing) are listed first.`;
+  const videoLength = panel().state ? panel().state.duration : 0;
+  for (const r of found) {
+    const li = document.createElement('li');
+    const info = document.createElement('div');
+    info.className = 'ri';
+    const title = document.createElement('div');
+    title.className = 'rt';
+    title.textContent = `${r.track} \u2013 ${r.artist}`;
+    const sub = document.createElement('div');
+    sub.className = 'rs';
+    const len = r.duration ? `${Math.floor(r.duration / 60)}:${String(Math.round(r.duration % 60)).padStart(2, '0')}` : '';
+    const diff = videoLength && r.duration ? Math.round(r.duration - videoLength) : null;
+    const diffText = diff == null || Math.abs(diff) < 3 ? '' : ` (${diff > 0 ? '+' : ''}${diff}s vs video)`;
+    sub.textContent = [r.album, len + diffText, r.synced ? 'Synced' : 'Text only'].filter(Boolean).join(' \u00b7 ');
+    info.append(title, sub);
+    const use = document.createElement('button');
+    use.textContent = 'Use';
+    use.className = r.synced ? 'primary' : '';
+    use.addEventListener('click', () => {
+      const parsed = parseLyrics(r.syncedText || r.plainText);
+      send({
+        type: 'lyricsSave',
+        doc: {
+          lines: parsed.lines,
+          source: 'lrclib',
+          meta: { artist: r.artist, track: r.track, album: r.album, lrclibId: r.id },
+          offset: parsed.offset,
+        },
+      });
+      showFind = false;
+      results.textContent = '';
+      status.hidden = true;
+    });
+    li.append(info, use);
+    results.append(li);
+  }
+}
+
+$('findGo').addEventListener('click', search);
+for (const id of ['findArtist', 'findTrack']) {
+  $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
+}
+
+// ---------- your own lyrics ----------
+
+function saveText(text) {
+  const parsed = parseLyrics(text);
+  if (!parsed.lines.length) return;
+  send({
+    type: 'lyricsSave',
+    doc: {
+      lines: parsed.lines,
+      source: 'manual',
+      meta: {
+        artist: parsed.meta.ar || $('findArtist').value.trim(),
+        track: parsed.meta.ti || $('findTrack').value.trim(),
+      },
+      offset: parsed.offset,
+    },
+  });
+  showPaste = false;
+  $('pasteText').value = '';
+}
+$('pasteSave').addEventListener('click', () => saveText($('pasteText').value));
+$('loadLrc').addEventListener('click', () => $('lrcFile').click());
+$('lrcFile').addEventListener('change', async () => {
+  const file = $('lrcFile').files[0];
+  if (file) saveText(await file.text());
+  $('lrcFile').value = '';
+});
+
+// ---------- actions on existing lyrics ----------
+
+$('lyricsFindOther').addEventListener('click', () => { showFind = !showFind; showPaste = false; });
+$('lyricsEdit').addEventListener('click', () => {
+  showPaste = !showPaste;
+  showFind = false;
+  if (showPaste) {
+    // synced lines as LRC, so the timing survives editing
+    const allTimed = lines.every((l) => l.t != null);
+    $('pasteText').value = allTimed
+      ? lines.map((l) => `[${formatLrcTime(l.t)}]${l.text}`).join('\n')
+      : lines.map((l) => l.text).join('\n');
+  }
+});
+$('lyricsExport').addEventListener('click', () => {
+  const meta = (ly && ly.meta) || {};
+  const blob = new Blob([toLrc(lines, meta, ly ? ly.offset : 0)], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const name = [meta.artist, meta.track].filter(Boolean).join(' - ') || 'lyrics';
+  a.download = `${name.replace(/[\\/:*?"<>|]/g, '')}.lrc`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+let removeArmed = null;
+$('lyricsRemove').addEventListener('click', () => {
+  const btn = $('lyricsRemove');
+  if (removeArmed) {
+    clearTimeout(removeArmed);
+    removeArmed = null;
+    btn.textContent = 'Remove';
+    send({ type: 'lyricsClear' });
+    return;
+  }
+  btn.textContent = 'Click again to remove';
+  removeArmed = setTimeout(() => { removeArmed = null; btn.textContent = 'Remove'; }, 3000);
+});
+
+// ---------- sync ----------
+
+$('syncStart').addEventListener('click', () => send({ type: 'lyricsSyncFrom', index: 0 }));
+$('tapBtn').addEventListener('click', () => send({ type: 'lyricsTap' }));
+$('tapUndo').addEventListener('click', () => send({ type: 'lyricsUndo' }));
+$('tapStop').addEventListener('click', () => send({ type: 'lyricsStopSync' }));
+document.addEventListener('keydown', (e) => {
+  if (panel().tab !== 'lyrics' || !ly || ly.tapIndex == null) return;
+  if (e.target.closest('input, textarea, select')) return;
+  if (e.code === 'Space' || e.key === 'Enter') {
+    e.preventDefault();
+    send({ type: 'lyricsTap' });
+  } else if (e.key === 'Backspace') {
+    e.preventDefault();
+    send({ type: 'lyricsUndo' });
+  }
+});
+
+for (const b of document.querySelectorAll('[data-offset]')) {
+  b.addEventListener('click', () => ly && send({ type: 'lyricsOffset', value: ly.offset + Number(b.dataset.offset) }));
+}
+$('offsetReset').addEventListener('click', () => send({ type: 'lyricsOffset', value: 0 }));
+
+// ---------- look ----------
+
+function showStyle() {
+  $('lyricsShow').checked = style.show;
+  for (const b of document.querySelectorAll('[data-preset]')) b.classList.toggle('on', b.dataset.preset === style.preset);
+  for (const b of document.querySelectorAll('[data-pos]')) b.classList.toggle('on', b.dataset.pos === style.position);
+  panel().setValue($('lyrSize'), style.size);
+  $('lyrSizeValue').textContent = `${style.size}%`;
+  panel().setValue($('lyrDim'), style.dim);
+  $('lyrDimValue').textContent = `${style.dim}%`;
+  $('lyrNext').checked = style.showNext;
+  $('lyrCaps').checked = style.caps;
+}
+function setStyle(patch) {
+  style = { ...style, ...patch };
+  showStyle();
+  chrome.storage.local.set({ lyricsStyle: style });
+}
+chrome.storage.local.get('lyricsStyle').then((got) => {
+  style = { ...DEFAULT_STYLE, ...(got.lyricsStyle || {}) };
+  showStyle();
+});
+
+$('lyricsShow').addEventListener('change', (e) => setStyle({ show: e.target.checked }));
+for (const b of document.querySelectorAll('[data-preset]')) b.addEventListener('click', () => setStyle({ preset: b.dataset.preset }));
+for (const b of document.querySelectorAll('[data-pos]')) b.addEventListener('click', () => setStyle({ position: b.dataset.pos }));
+$('lyrSize').addEventListener('input', (e) => setStyle({ size: Number(e.target.value) }));
+$('lyrDim').addEventListener('input', (e) => setStyle({ dim: Number(e.target.value) }));
+$('lyrNext').addEventListener('change', (e) => setStyle({ showNext: e.target.checked }));
+$('lyrCaps').addEventListener('change', (e) => setStyle({ caps: e.target.checked }));

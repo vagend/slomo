@@ -7,6 +7,7 @@ let busy = false; // a request is in flight
 let dragging = null; // 'a' or 'b' while a loop handle is dragged
 let dragTime = null;
 let renderedLoops = '';
+let tab = 'controls'; // which tab is showing: 'controls' or 'lyrics'
 
 // ---------- talking to the page ----------
 
@@ -67,6 +68,7 @@ function showPower() {
   $('power').checked = powerOn;
   $('powerLabel').textContent = powerOn ? 'On' : 'Off';
   $('controls').classList.toggle('off', !powerOn);
+  $('lyricsTab').classList.toggle('off', !powerOn);
   $('offNotice').hidden = powerOn;
 }
 chrome.storage.local.get('enabled').then((got) => { powerOn = got.enabled !== false; showPower(); });
@@ -74,6 +76,19 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.enabled) { powerOn = changes.enabled.newValue !== false; showPower(); }
 });
 $('power').addEventListener('change', (e) => chrome.storage.local.set({ enabled: e.target.checked }));
+
+// Shared with lyrics-panel.js
+window.SloMoPanel = {
+  // send a message to the page and show the state it answers with
+  async send(msg) {
+    const res = await request(msg);
+    render(res);
+    return res;
+  },
+  get state() { return st; },
+  get tab() { return tab; },
+  setValue: (el, value) => setValue(el, value),
+};
 
 // Don't overwrite a control the user is touching right now.
 function setValue(el, value) {
@@ -87,12 +102,28 @@ for (const el of document.querySelectorAll('input[type=range]')) {
 
 // ---------- rendering ----------
 
+function showTab() {
+  $('playing').hidden = !st;
+  $('controls').hidden = !st || tab !== 'controls';
+  $('lyricsTab').hidden = !st || tab !== 'lyrics';
+  for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+}
+for (const b of document.querySelectorAll('[data-tab]')) {
+  b.addEventListener('click', () => {
+    tab = b.dataset.tab;
+    showTab();
+    window.dispatchEvent(new CustomEvent('slomo-tab', { detail: tab }));
+  });
+}
+
 function render(state) {
   if (state === undefined) return;
   st = state && state.ok ? state : null;
   $('empty').hidden = !!st;
-  $('controls').hidden = !st;
+  showTab();
   $('title').textContent = st ? st.title : '';
+  // the lyrics tab (lyrics-panel.js) listens for this
+  window.dispatchEvent(new CustomEvent('slomo-state', { detail: st }));
   if (!st) return;
   const s = st.settings;
 

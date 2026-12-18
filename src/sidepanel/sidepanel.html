@@ -27,15 +27,22 @@
     <p class="muted">Just installed SloMo? Reload the tab first. SloMo can't run on Chrome's own pages or the Web Store.</p>
   </div>
 
-  <main id="controls" hidden>
+  <div id="playing" hidden>
     <div id="notice" class="notice" hidden></div>
-
-    <section class="transport">
+    <section class="transport" id="transport">
       <button id="back5" class="icon" title="Back 5 seconds" aria-label="Back 5 seconds">&#x27F2; 5</button>
       <button id="playPause" class="play" aria-label="Play or pause">&#9654;</button>
       <button id="fwd5" class="icon" title="Forward 5 seconds" aria-label="Forward 5 seconds">5 &#x27F3;</button>
       <div id="time" class="time">0:00 / 0:00</div>
     </section>
+    <nav class="tabs" role="tablist">
+      <button id="tabControls" role="tab" data-tab="controls" aria-selected="true">Controls</button>
+      <button id="tabLyrics" role="tab" data-tab="lyrics" aria-selected="false">Lyrics</button>
+    </nav>
+  </div>
+
+  <main id="controls" hidden>
+
 
     <section>
       <div class="section-head">
@@ -138,6 +145,103 @@
     </section>
   </main>
 
+  <main id="lyricsTab" hidden>
+    <section>
+      <div class="section-head">
+        <h2>Lyrics</h2>
+        <label class="switch"><input id="lyricsShow" type="checkbox" checked><span>Show on video</span></label>
+      </div>
+      <p id="lyricsStatus" class="status">No lyrics for this song yet.</p>
+      <div id="lyricsActions" class="row-actions" hidden>
+        <button id="lyricsFindOther">Find other</button>
+        <button id="lyricsEdit">Edit</button>
+        <button id="lyricsExport" title="Download the synced lyrics as an .lrc file">Save .lrc</button>
+        <button id="lyricsRemove" class="link danger">Remove</button>
+      </div>
+    </section>
+
+    <section id="lyricsSync" hidden>
+      <div class="section-head"><h2>Sync</h2></div>
+      <div id="syncActive" hidden>
+        <p class="muted small">Play the song and tap as each line starts. To start from another line, click it in the list below.</p>
+        <div class="tap-card">
+          <div class="tap-label">Next line</div>
+          <div id="tapLine" class="tap-line"></div>
+          <div id="tapAfter" class="tap-after"></div>
+        </div>
+        <button id="tapBtn" class="primary tap-btn">Tap <kbd>Space</kbd></button>
+        <div class="row-actions">
+          <button id="tapUndo">Undo <kbd>&#x232B;</kbd></button>
+          <button id="tapStop" class="link">Done</button>
+        </div>
+      </div>
+      <div id="syncIdle">
+        <p class="muted small">Every line a bit early or late? Use Timing. Some lines wrong? Re-sync and tap them again.</p>
+        <button id="syncStart">Re-sync</button>
+      </div>
+    </section>
+
+    <section id="lyricsTiming" hidden>
+      <div class="section-head"><h2>Timing</h2><button id="offsetReset" class="link">Reset</button></div>
+      <div class="offset-row">
+        <button data-offset="-0.5">&minus;0.5</button>
+        <button data-offset="-0.1">&minus;0.1</button>
+        <div id="offsetValue" class="offset-value">0.0 s</div>
+        <button data-offset="0.1">+0.1</button>
+        <button data-offset="0.5">+0.5</button>
+      </div>
+      <p class="muted small">Lyrics too early? Press +. Too late? Press &minus;.</p>
+    </section>
+
+    <section id="lyricsFind">
+      <div class="section-head"><h2>Find lyrics</h2><span class="muted small">from LRCLIB</span></div>
+      <div class="form-grid">
+        <label>Artist <input id="findArtist" type="text" autocomplete="off"></label>
+        <label>Song <input id="findTrack" type="text" autocomplete="off"></label>
+      </div>
+      <button id="findGo" class="primary wide">Search</button>
+      <p id="findStatus" class="muted small" hidden></p>
+      <ul id="findResults" class="results"></ul>
+    </section>
+
+    <section id="lyricsPaste">
+      <div class="section-head"><h2>Your own lyrics</h2></div>
+      <textarea id="pasteText" rows="6" placeholder="Paste lyrics here, one line per line.&#10;&#10;Plain lyrics: you'll tap along to sync them.&#10;Lyrics with [01:23.45] times (.lrc) are synced already."></textarea>
+      <div class="row-actions">
+        <button id="pasteSave" class="primary">Use these lyrics</button>
+        <button id="loadLrc">Open file&hellip;</button>
+        <input id="lrcFile" type="file" accept=".lrc,.txt,text/plain" hidden>
+      </div>
+    </section>
+
+    <section id="lyricsLines" hidden>
+      <div class="section-head"><h2>Lines</h2><span id="linesHint" class="muted small">Click a line to jump there</span></div>
+      <ol id="lineList" class="line-list"></ol>
+    </section>
+
+    <section>
+      <div class="section-head"><h2>Look</h2></div>
+      <div class="presets" id="presetButtons">
+        <button data-preset="clean">Clean</button>
+        <button data-preset="karaoke">Karaoke</button>
+        <button data-preset="boxed">Boxed</button>
+        <button data-preset="metal" class="metal-btn">Metal</button>
+        <button data-preset="poster" class="poster-btn">Poster</button>
+      </div>
+      <label class="slider-row"><span>Size</span><input id="lyrSize" type="range" min="50" max="200" step="5" value="100"><output id="lyrSizeValue">100%</output></label>
+      <label class="slider-row"><span>Dim video</span><input id="lyrDim" type="range" min="0" max="85" step="5" value="0"><output id="lyrDimValue">0%</output></label>
+      <div class="seg" id="posButtons">
+        <button data-pos="top">Top</button>
+        <button data-pos="middle">Middle</button>
+        <button data-pos="bottom">Bottom</button>
+      </div>
+      <div class="checks">
+        <label class="check"><input id="lyrNext" type="checkbox" checked> Show next line</label>
+        <label class="check"><input id="lyrCaps" type="checkbox"> ALL CAPS</label>
+      </div>
+    </section>
+  </main>
+
   <footer>
     <button id="openPlayer" class="link">Play a file from your computer</button>
     <button id="openShortcuts" class="link">Keyboard shortcuts</button>
@@ -145,5 +249,6 @@
   </footer>
 
   <script type="module" src="sidepanel.js"></script>
+  <script type="module" src="lyrics-panel.js"></script>
 </body>
 </html>

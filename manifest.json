@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "SloMo",
-  "version": "0.3.0",
-  "description": "Change the pitch and speed of any song or video, loop the hard parts, and shape the sound with an EQ. Made for practicing music.",
+  "version": "0.4.0",
+  "description": "Change the pitch and speed of any song or video, loop the hard parts, shape the sound, and show synced lyrics on top. Made for practicing music.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "sidePanel"],
+  "host_permissions": ["https://lrclib.net/*"],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   },
@@ -32,7 +33,7 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["src/dsp/pitch-shifter.js", "src/content/engine.js", "src/content/content.js"],
+      "js": ["src/dsp/pitch-shifter.js", "src/content/engine.js", "src/content/content.js", "src/content/lyrics.js"],
       "all_frames": true,
       "run_at": "document_idle"
     }
@@ -42,7 +43,9 @@
       "resources": [
         "src/dsp/pitch-shifter.js",
         "src/dsp/pitch-worklet.js",
-        "vendor/signalsmith-stretch/SignalsmithStretch.mjs"
+        "vendor/signalsmith-stretch/SignalsmithStretch.mjs",
+        "fonts/MetalMania-Regular.ttf",
+        "fonts/BebasNeue-Regular.ttf"
       ],
       "matches": ["<all_urls>"]
     }
