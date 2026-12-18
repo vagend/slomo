@@ -288,6 +288,7 @@
   function state() {
     return {
       ok: true,
+      version: chrome.runtime.getManifest().version,
       title: globalThis.KS_PLAYER_TITLE || document.title,
       key: songKey,
       isPlayer: isExtensionPage,

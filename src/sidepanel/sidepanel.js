@@ -116,10 +116,40 @@ for (const b of document.querySelectorAll('[data-tab]')) {
   });
 }
 
+// ---------- half-finished updates ----------
+// After pulling a new version, Chrome keeps running the old one until SloMo
+// is reloaded in chrome://extensions, and pages keep the old version until
+// they're reloaded. Spot both and say what to do.
+
+const RUNNING = chrome.runtime.getManifest().version;
+let onDisk = RUNNING;
+fetch(chrome.runtime.getURL('manifest.json'), { cache: 'no-store' })
+  .then((r) => r.json())
+  .then((m) => { onDisk = m.version; showUpdate(); })
+  .catch(() => {});
+
+function showUpdate() {
+  let text = '', label = '', action = null;
+  if (onDisk !== RUNNING) {
+    text = `A new SloMo (v${onDisk}) is in your folder, but Chrome is still running v${RUNNING}. Reload SloMo to finish updating, then reload this tab.`;
+    label = 'Open chrome://extensions';
+    action = () => chrome.tabs.create({ url: 'chrome://extensions/?id=' + chrome.runtime.id });
+  } else if (st && st.version !== RUNNING) {
+    text = 'This tab is still running an older SloMo, so some features (like lyrics) won\u2019t work here yet.';
+    label = 'Reload this tab';
+    action = () => tabId != null && chrome.tabs.reload(tabId);
+  }
+  $('updateNotice').hidden = !text;
+  $('updateText').textContent = text;
+  $('updateAction').textContent = label;
+  $('updateAction').onclick = action;
+}
+
 function render(state) {
   if (state === undefined) return;
   st = state && state.ok ? state : null;
   $('empty').hidden = !!st;
+  showUpdate();
   showTab();
   $('title').textContent = st ? st.title : '';
   // the lyrics tab (lyrics-panel.js) listens for this

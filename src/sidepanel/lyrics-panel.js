@@ -32,7 +32,12 @@ function fmt(t) {
 
 window.addEventListener('slomo-state', (e) => {
   const st = e.detail;
-  if (!st || !st.lyrics) { ly = null; return; }
+  if (!st || !st.lyrics) {
+    ly = null;
+    // the page is running a SloMo from before lyrics existed
+    if (st) $('lyricsStatus').textContent = 'Lyrics can\u2019t reach this tab yet: reload the tab (see the message at the top).';
+    return;
+  }
   if (st.key !== songKey) {
     songKey = st.key;
     showFind = showPaste = false;
@@ -174,7 +179,7 @@ async function search() {
     const st = panel().state;
     found = await searchLyrics({ artist, track, duration: st ? st.duration : 0 });
   } catch (err) {
-    status.textContent = `Couldn't reach LRCLIB (${err.message}). Check your internet connection and try again.`;
+    status.textContent = `Couldn't reach LRCLIB (${err.message}). Check your internet connection. If you just updated SloMo, click its reload arrow in chrome://extensions first.`;
     return;
   }
   if (!found.length) {

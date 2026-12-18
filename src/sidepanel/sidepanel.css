@@ -95,6 +95,8 @@ button.primary { background: var(--accent-soft); border-color: transparent; colo
 button.link { background: none; border: none; color: var(--accent); padding: 2px 4px; }
 button.link:hover { text-decoration: underline; }
 
+.update-notice { display: grid; gap: 8px; }
+.update-notice button { justify-self: start; }
 .notice {
   background: var(--warn-bg);
   color: var(--warn-text);
