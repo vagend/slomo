@@ -10,7 +10,7 @@
   const LIMITS = {
     semitones: [-12, 12],
     cents: [-50, 50],
-    speed: [0.25, 4],
+    speed: [0.25, 2],
     eq: [-12, 12],
   };
 

@@ -7,7 +7,7 @@ or video, loop the hard parts, and shape the sound with an EQ.
 
 - **Pitch:** shift up or down by up to 12 semitones, with fine-tuning in cents.
   The speed stays the same.
-- **Speed:** 25% to 400% without changing the pitch.
+- **Speed:** 25% to 200% without changing the pitch.
 - **Loops:** set A and B points (buttons, drag on the timeline, or nudge by
   0.1 s), and save as many named loops per song as you like.
 - **Equalizer:** bass, mid and treble, ±12 dB.
