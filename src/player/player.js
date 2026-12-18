@@ -14,7 +14,7 @@
     // settings are remembered per file (by name and size)
     globalThis.KS_PLAYER_KEY = `file:${file.name}:${file.size}`;
     globalThis.KS_PLAYER_TITLE = file.name;
-    document.title = `${file.name} \u2013 KeyShift Player`;
+    document.title = `${file.name} \u2013 SloMo Player`;
     nowPlaying.textContent = file.name;
     nowPlaying.hidden = false;
     media.hidden = false;

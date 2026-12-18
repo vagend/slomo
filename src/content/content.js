@@ -274,7 +274,7 @@
   }
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-    if (!msg || msg.to !== 'keyshift-page') return false;
+    if (!msg || msg.to !== 'slomo-page') return false;
     // In the local player (an extension page) messages arrive by broadcast;
     // only the tab they're addressed to answers.
     if (isExtensionPage && msg.targetTabId !== myTabId) return false;

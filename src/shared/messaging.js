@@ -2,7 +2,7 @@
 // current state back. Returns null when no video/audio can be reached there.
 
 export async function sendToTab(tabId, msg) {
-  const message = { ...msg, to: 'keyshift-page' };
+  const message = { ...msg, to: 'slomo-page' };
   // Normal web pages: the content script answers.
   try {
     const res = await chrome.tabs.sendMessage(tabId, message);

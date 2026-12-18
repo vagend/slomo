@@ -85,7 +85,7 @@ function render(state) {
   $('playPause').innerHTML = st.paused ? '&#9654;' : '&#10074;&#10074;';
   $('time').textContent = `${fmtTime(st.currentTime)} / ${fmtTime(st.duration)}`;
 
-  // key
+  // pitch
   $('pitchValue').textContent = signed(s.semitones);
   setValue($('cents'), s.cents);
   $('centsValue').textContent = `${signed(s.cents)} cents`;
