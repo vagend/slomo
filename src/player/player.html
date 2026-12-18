@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>KeyShift Player</title>
+  <link rel="stylesheet" href="player.css">
+</head>
+<body>
+  <main>
+    <h1>KeyShift Player</h1>
+    <p class="muted">Play a song or video from your computer, then use the KeyShift side panel (click the KeyShift button in the toolbar) to change its key, speed and loops. Your file stays on your computer.</p>
+    <label id="drop" class="drop">
+      <input id="file" type="file" accept="audio/*,video/*">
+      <strong>Choose a file</strong> or drop it here
+      <span class="muted">MP3, WAV, M4A, OGG, FLAC, MP4, WebM&hellip;</span>
+    </label>
+    <div id="nowPlaying" class="now" hidden></div>
+    <video id="media" controls hidden></video>
+  </main>
+  <script src="../dsp/pitch-shifter.js"></script>
+  <script src="../content/engine.js"></script>
+  <script src="player.js"></script>
+  <script src="../content/content.js"></script>
+</body>
+</html>

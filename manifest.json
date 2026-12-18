@@ -1,0 +1,67 @@
+{
+  "manifest_version": 3,
+  "name": "KeyShift",
+  "version": "0.1.0",
+  "description": "Change the key and speed of any song or video, loop the hard parts, and shape the sound with an EQ. Made for practicing music.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "sidePanel"],
+  "background": {
+    "service_worker": "src/background/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Open KeyShift",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "side_panel": {
+    "default_path": "src/sidepanel/sidepanel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["src/dsp/pitch-shifter.js", "src/content/engine.js", "src/content/content.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["src/dsp/pitch-shifter.js", "src/dsp/pitch-worklet.js"],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  "commands": {
+    "pitch-up": {
+      "suggested_key": { "default": "Alt+Shift+Up" },
+      "description": "Key up one semitone"
+    },
+    "pitch-down": {
+      "suggested_key": { "default": "Alt+Shift+Down" },
+      "description": "Key down one semitone"
+    },
+    "speed-up": {
+      "suggested_key": { "default": "Alt+Shift+Right" },
+      "description": "Faster (+5%)"
+    },
+    "speed-down": {
+      "suggested_key": { "default": "Alt+Shift+Left" },
+      "description": "Slower (-5%)"
+    },
+    "toggle-loop": {
+      "description": "Turn the loop on or off"
+    },
+    "reset": {
+      "description": "Reset key, speed and EQ"
+    }
+  }
+}

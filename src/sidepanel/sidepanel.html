@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KeyShift</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header>
+    <div class="brand">KeyShift</div>
+    <div id="title" class="title"></div>
+  </header>
+
+  <div id="empty" class="empty" hidden>
+    <p><strong>No video or audio found on this tab.</strong></p>
+    <p>Start playing a video or song on this page, then come back here.</p>
+    <p class="muted">Just installed KeyShift? Reload the tab first. KeyShift can't run on Chrome's own pages or the Web Store.</p>
+  </div>
+
+  <main id="controls" hidden>
+    <div id="notice" class="notice" hidden></div>
+
+    <section class="transport">
+      <button id="back5" class="icon" title="Back 5 seconds" aria-label="Back 5 seconds">&#x27F2; 5</button>
+      <button id="playPause" class="play" aria-label="Play or pause">&#9654;</button>
+      <button id="fwd5" class="icon" title="Forward 5 seconds" aria-label="Forward 5 seconds">5 &#x27F3;</button>
+      <div id="time" class="time">0:00 / 0:00</div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>Key</h2>
+        <button id="pitchReset" class="link">Reset</button>
+      </div>
+      <div class="stepper">
+        <button id="pitchDown" aria-label="Lower by one semitone">&minus;</button>
+        <div class="readout"><span id="pitchValue">0</span><small>semitones</small></div>
+        <button id="pitchUp" aria-label="Raise by one semitone">+</button>
+      </div>
+      <label class="slider-row">
+        <span>Fine-tune</span>
+        <input id="cents" type="range" min="-50" max="50" step="1" value="0">
+        <output id="centsValue">0 cents</output>
+      </label>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>Speed</h2>
+        <button id="speedReset" class="link">Reset</button>
+      </div>
+      <div class="stepper">
+        <button id="speedDown" aria-label="Slower by 5%">&minus;</button>
+        <div class="readout"><span id="speedValue">100%</span><small>pitch stays the same</small></div>
+        <button id="speedUp" aria-label="Faster by 5%">+</button>
+      </div>
+      <input id="speed" type="range" min="25" max="400" step="1" value="100" aria-label="Speed">
+      <div class="presets">
+        <button data-speed="0.5">50%</button>
+        <button data-speed="0.75">75%</button>
+        <button data-speed="0.9">90%</button>
+        <button data-speed="1">100%</button>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>Loop</h2>
+        <label class="switch">
+          <input id="loopOn" type="checkbox">
+          <span>Loop on</span>
+        </label>
+      </div>
+      <div id="timeline" class="timeline" title="Click to jump. Drag A and B to set the loop.">
+        <div id="region" class="region"></div>
+        <div id="playhead" class="playhead"></div>
+        <div id="handleA" class="handle" data-which="a">A</div>
+        <div id="handleB" class="handle" data-which="b">B</div>
+      </div>
+      <div class="ab-rows">
+        <div class="ab-row">
+          <span class="ab-label">A</span>
+          <span id="aTime" class="ab-time">&ndash;</span>
+          <button data-nudge="a" data-by="-0.1" aria-label="Move A back 0.1 seconds">&minus;0.1</button>
+          <button data-nudge="a" data-by="0.1" aria-label="Move A forward 0.1 seconds">+0.1</button>
+          <button id="setA" class="primary">Set A</button>
+        </div>
+        <div class="ab-row">
+          <span class="ab-label">B</span>
+          <span id="bTime" class="ab-time">&ndash;</span>
+          <button data-nudge="b" data-by="-0.1" aria-label="Move B back 0.1 seconds">&minus;0.1</button>
+          <button data-nudge="b" data-by="0.1" aria-label="Move B forward 0.1 seconds">+0.1</button>
+          <button id="setB" class="primary">Set B</button>
+        </div>
+      </div>
+      <div class="loop-actions">
+        <button id="saveLoop">Save this loop</button>
+        <button id="clearLoop" class="link">Clear</button>
+      </div>
+      <ul id="savedLoops" class="saved-loops"></ul>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>Equalizer</h2>
+        <button id="eqReset" class="link">Reset</button>
+      </div>
+      <label class="slider-row">
+        <span>Bass</span>
+        <input data-eq="low" type="range" min="-12" max="12" step="1" value="0">
+        <output data-eq-out="low">0 dB</output>
+      </label>
+      <label class="slider-row">
+        <span>Mid</span>
+        <input data-eq="mid" type="range" min="-12" max="12" step="1" value="0">
+        <output data-eq-out="mid">0 dB</output>
+      </label>
+      <label class="slider-row">
+        <span>Treble</span>
+        <input data-eq="high" type="range" min="-12" max="12" step="1" value="0">
+        <output data-eq-out="high">0 dB</output>
+      </label>
+    </section>
+  </main>
+
+  <footer>
+    <button id="openPlayer" class="link">Play a file from your computer</button>
+    <button id="openShortcuts" class="link">Keyboard shortcuts</button>
+  </footer>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

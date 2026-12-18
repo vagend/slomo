@@ -1,0 +1,286 @@
+// Runs in every page (and in the local file player). Finds the video/audio
+// being played, applies pitch/speed/EQ/loop settings to it, and answers the
+// side panel's messages.
+
+(() => {
+  const KS = (globalThis.KS = globalThis.KS || {});
+  if (KS.controllerLoaded) return;
+  KS.controllerLoaded = true;
+
+  const LIMITS = {
+    semitones: [-12, 12],
+    cents: [-50, 50],
+    speed: [0.25, 4],
+    eq: [-12, 12],
+  };
+
+  const defaults = () => ({
+    semitones: 0,
+    cents: 0,
+    speed: 1,
+    eq: { low: 0, mid: 0, high: 0 },
+    a: null, // loop start (seconds)
+    b: null, // loop end (seconds)
+    loopOn: false,
+    loops: [], // saved loops: { id, name, a, b }
+  });
+
+  const isExtensionPage = location.protocol === 'chrome-extension:';
+  const engine = new KS.AudioEngine();
+  let media = null;
+  let songKey = null;
+  let s = defaults();
+  let audioMessage = null; // why pitch/EQ isn't working, if it isn't
+  let loadingSong = null; // promise while saved settings load
+  let ownRateChange = false;
+  let myTabId = null;
+
+  if (isExtensionPage && chrome.tabs && chrome.tabs.getCurrent) {
+    chrome.tabs.getCurrent((tab) => { myTabId = tab ? tab.id : null; });
+  }
+
+  const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
+  const pitchRatio = () => Math.pow(2, (s.semitones * 100 + s.cents) / 1200);
+  const eqIsFlat = () => s.eq.low === 0 && s.eq.mid === 0 && s.eq.high === 0;
+
+  // ---------- finding the media element ----------
+
+  function allMedia() {
+    return Array.from(document.querySelectorAll('video, audio'));
+  }
+
+  function bestMedia() {
+    const list = allMedia();
+    const playing = list.find((m) => !m.paused && !m.ended && m.readyState > 2);
+    if (playing) return playing;
+    if (media && media.isConnected) return media;
+    const withDuration = list.filter((m) => m.duration > 0);
+    const videos = withDuration.filter((m) => m.tagName === 'VIDEO');
+    const area = (m) => m.clientWidth * m.clientHeight;
+    videos.sort((x, y) => area(y) - area(x));
+    return videos[0] || withDuration[0] || list[0] || null;
+  }
+
+  function useMedia(el) {
+    if (!el || el === media) return;
+    if (media) media.removeEventListener('ratechange', onRateChange);
+    media = el;
+    media.addEventListener('ratechange', onRateChange);
+    onSourceMaybeChanged();
+  }
+
+  function currentMedia() {
+    const el = bestMedia();
+    if (el) useMedia(el);
+    return media;
+  }
+
+  // 'play' and 'loadedmetadata' don't bubble, but they can be caught on the
+  // way down.
+  document.addEventListener('play', (e) => {
+    if (e.target instanceof HTMLMediaElement) useMedia(e.target);
+  }, true);
+  document.addEventListener('loadedmetadata', (e) => {
+    if (e.target === media) onSourceMaybeChanged();
+  }, true);
+
+  // ---------- one set of settings per song ----------
+
+  function computeKey() {
+    if (globalThis.KS_PLAYER_KEY) return globalThis.KS_PLAYER_KEY;
+    const host = location.hostname;
+    if (/(^|\.)youtube\.com$/.test(host)) {
+      const v = new URLSearchParams(location.search).get('v');
+      if (v) return 'yt:' + v;
+      const shorts = location.pathname.match(/^\/shorts\/([^/?]+)/);
+      if (shorts) return 'yt:' + shorts[1];
+    }
+    let key = location.origin + location.pathname;
+    const src = media && (media.currentSrc || media.src);
+    if (src && !src.startsWith('blob:') && !src.startsWith('data:')) key += '|' + src;
+    return key;
+  }
+
+  function onSourceMaybeChanged() {
+    if (!media) return;
+    const key = computeKey();
+    if (key === songKey) {
+      applyAll();
+      return;
+    }
+    songKey = key;
+    loadingSong = loadSong(key);
+  }
+
+  async function loadSong(key) {
+    let saved = null;
+    try {
+      const got = await chrome.storage.local.get('song:' + key);
+      saved = got['song:' + key] || null;
+    } catch { /* storage unavailable: use defaults */ }
+    if (key !== songKey) return; // the song changed again while loading
+    const d = defaults();
+    s = saved ? { ...d, ...saved, eq: { ...d.eq, ...(saved.eq || {}) } } : d;
+    await applyAll();
+  }
+
+  let saveTimer = null;
+  function save() {
+    if (!songKey) return;
+    const key = 'song:' + songKey;
+    const snapshot = JSON.parse(JSON.stringify(s));
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      const isDefault = JSON.stringify(snapshot) === JSON.stringify(defaults());
+      try {
+        if (isDefault) chrome.storage.local.remove(key);
+        else chrome.storage.local.set({ [key]: { ...snapshot, savedAt: Date.now() } });
+      } catch { /* extension was reloaded; nothing to do */ }
+    }, 400);
+  }
+
+  // ---------- applying settings ----------
+
+  function applySpeed() {
+    if (!media) return;
+    media.preservesPitch = true;
+    if (Math.abs(media.playbackRate - s.speed) > 1e-4) {
+      ownRateChange = true;
+      media.playbackRate = s.speed;
+    }
+  }
+
+  // If the site itself changes the speed (its own speed menu), follow it.
+  function onRateChange() {
+    if (ownRateChange) { ownRateChange = false; return; }
+    if (!media) return;
+    const rate = media.playbackRate;
+    if (Math.abs(rate - s.speed) > 1e-4 && rate >= LIMITS.speed[0] && rate <= LIMITS.speed[1]) {
+      s.speed = rate;
+      save();
+    }
+  }
+
+  async function applyAudio() {
+    if (!media) return;
+    const needed = pitchRatio() !== 1 || !eqIsFlat();
+    if (needed || engine.isAttached(media)) {
+      const problem = await engine.attach(media);
+      audioMessage = problem;
+      if (problem) return;
+    } else {
+      audioMessage = null;
+    }
+    engine.setPitch(pitchRatio());
+    engine.setEq(s.eq);
+  }
+
+  async function applyAll() {
+    applySpeed();
+    await applyAudio();
+  }
+
+  // ---------- loops ----------
+
+  setInterval(() => {
+    if (!media || !s.loopOn || s.a == null || s.b == null || s.b <= s.a) return;
+    if (media.paused || media.seeking) return;
+    if (media.currentTime >= s.b) media.currentTime = s.a;
+  }, 15);
+
+  // ---------- changes from the side panel ----------
+
+  function resolveTime(v) {
+    if (v === 'now') return media ? media.currentTime : null;
+    return v;
+  }
+
+  async function applyPatch(patch) {
+    const p = { ...patch };
+    if ('a' in p) p.a = resolveTime(p.a);
+    if ('b' in p) p.b = resolveTime(p.b);
+    if ('semitones' in p) p.semitones = clamp(Math.round(p.semitones), LIMITS.semitones);
+    if ('cents' in p) p.cents = clamp(Math.round(p.cents), LIMITS.cents);
+    if ('speed' in p) p.speed = clamp(Math.round(p.speed * 100) / 100, LIMITS.speed);
+    if ('eq' in p) {
+      const eq = { ...s.eq, ...p.eq };
+      for (const band of Object.keys(eq)) eq[band] = clamp(eq[band], LIMITS.eq);
+      p.eq = eq;
+    }
+    s = { ...s, ...p };
+    // keep A before B
+    if (s.a != null && s.b != null && s.a > s.b) [s.a, s.b] = [s.b, s.a];
+    if (s.loopOn && s.a != null && s.b != null && media && (media.currentTime < s.a || media.currentTime > s.b)) {
+      media.currentTime = s.a;
+    }
+    save();
+    if ('speed' in p) applySpeed();
+    if ('semitones' in p || 'cents' in p || 'eq' in p) await applyAudio();
+  }
+
+  function transport(action, value) {
+    if (!media) return;
+    if (action === 'toggle') {
+      if (media.paused) media.play().catch(() => {});
+      else media.pause();
+    } else if (action === 'seek') {
+      media.currentTime = clamp(value, [0, media.duration || 0]);
+    } else if (action === 'skip') {
+      media.currentTime = clamp(media.currentTime + value, [0, media.duration || 0]);
+    }
+  }
+
+  // Keyboard shortcuts, forwarded by the background script.
+  async function runCommand(name) {
+    switch (name) {
+      case 'pitch-up': return applyPatch({ semitones: s.semitones + 1 });
+      case 'pitch-down': return applyPatch({ semitones: s.semitones - 1 });
+      case 'speed-up': return applyPatch({ speed: s.speed + 0.05 });
+      case 'speed-down': return applyPatch({ speed: s.speed - 0.05 });
+      case 'toggle-loop': return applyPatch({ loopOn: !s.loopOn });
+      case 'reset': return applyPatch({ semitones: 0, cents: 0, speed: 1, eq: { low: 0, mid: 0, high: 0 } });
+    }
+  }
+
+  function state() {
+    return {
+      ok: true,
+      title: globalThis.KS_PLAYER_TITLE || document.title,
+      key: songKey,
+      isPlayer: isExtensionPage,
+      currentTime: media.currentTime,
+      duration: Number.isFinite(media.duration) ? media.duration : 0,
+      paused: media.paused,
+      settings: s,
+      audio: {
+        message: audioMessage,
+        blocked: KS.blockedReason(media),
+        active: engine.isAttached(media),
+        mode: engine.mode,
+      },
+    };
+  }
+
+  async function handle(msg) {
+    if (loadingSong) await loadingSong;
+    switch (msg.type) {
+      case 'getState': break;
+      case 'set': await applyPatch(msg.patch || {}); break;
+      case 'transport': transport(msg.action, msg.value); break;
+      case 'command': await runCommand(msg.name); break;
+      default: return null;
+    }
+    return state();
+  }
+
+  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    if (!msg || msg.to !== 'keyshift-page') return false;
+    // In the local player (an extension page) messages arrive by broadcast;
+    // only the tab they're addressed to answers.
+    if (isExtensionPage && msg.targetTabId !== myTabId) return false;
+    // In pages with several frames, only a frame that has media answers.
+    if (!currentMedia()) return false;
+    handle(msg).then(sendResponse, (err) => sendResponse({ ok: false, error: String(err) }));
+    return true;
+  });
+})();

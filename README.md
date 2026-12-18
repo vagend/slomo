@@ -1,0 +1,80 @@
+# KeyShift
+
+A Chrome extension for practicing music. Change the key and speed of any song
+or video, loop the hard parts, and shape the sound with an EQ.
+
+## What it does (version 1)
+
+- **Key:** shift up or down by up to 12 semitones, with fine-tuning in cents.
+  The speed stays the same.
+- **Speed:** 25% to 400% without changing the key.
+- **Loops:** set A and B points (buttons, drag on the timeline, or nudge by
+  0.1 s), and save as many named loops per song as you like.
+- **Equalizer:** bass, mid and treble, ±12 dB.
+- **Remembers each song:** key, speed, EQ and loops are saved per video or
+  file and come back the next time you open it.
+- **Local files:** a built-in player for MP3, WAV, M4A, MP4 and other files on
+  your computer.
+- **Side panel:** the controls stay open next to the page.
+- **Keyboard shortcuts:** Alt+Shift+↑/↓ for key, Alt+Shift+→/← for speed.
+  Loop on/off and reset can be given keys at `chrome://extensions/shortcuts`.
+
+## Install (developer mode)
+
+1. Download this repository (**Code → Download ZIP** on GitHub) and unzip it.
+2. Open `chrome://extensions` in Chrome.
+3. Turn on **Developer mode** (top right).
+4. Click **Load unpacked** and choose the unzipped folder (the one that
+   contains `manifest.json`).
+5. Pin KeyShift to the toolbar (puzzle-piece icon → pin).
+6. **Reload any tabs that were already open**, then click the KeyShift button
+   to open the side panel.
+
+To update later, download the new version, replace the folder, and click the
+reload arrow on KeyShift's card in `chrome://extensions`.
+
+## Where it works
+
+| Site | Speed and loops | Key and EQ |
+| --- | --- | --- |
+| YouTube, YouTube Music | Yes | Yes |
+| Local files (built-in player) | Yes | Yes |
+| Most sites that play video or audio | Yes | Usually |
+| Spotify, Netflix and other DRM-protected sites | Yes | No |
+| Sites that stream audio from another server without permission | Yes | No |
+
+When key and EQ can't work on a page, the side panel says so. Speed and loops
+still work there.
+
+The first time you change the key or EQ on a page, the browser may ask you to
+click the page once. Browsers block sound changes until you interact with a
+page.
+
+## How it works
+
+- `src/dsp/pitch-shifter.js`: a phase-vocoder pitch shifter with phase
+  locking around spectral peaks. It adds about 32 ms of delay, and only while
+  the key is changed.
+- `src/dsp/pitch-worklet.js`: runs the shifter on Chrome's audio thread
+  (AudioWorklet). On sites whose security rules block that, the extension falls
+  back to a ScriptProcessor running the same code.
+- `src/content/`: finds the playing media on a page and applies the settings.
+  Speed uses the browser's own pitch-preserving playback rate.
+- `src/sidepanel/`: the side panel UI.
+- `src/player/`: the local file player.
+- `src/background/`: opens the side panel and handles keyboard shortcuts.
+
+## Tests
+
+```bash
+npm test
+```
+
+This checks that the pitch shifter hits the right frequency (within 5 cents)
+and keeps the volume steady for shifts from −12 to +12 semitones.
+
+## Planned
+
+- Version 2: clips and sequences, formant control, varispeed, vocal reducer,
+  sync across computers.
+- Version 3: tempo detection, chord detection, stem separation.

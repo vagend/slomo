@@ -1,0 +1,16 @@
+:root { color-scheme: light dark; --accent: #5b4bdb; --line: #d9d9e0; }
+@media (prefers-color-scheme: dark) { :root { --accent: #9b8cff; --line: #3a3a44; } }
+body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 760px; margin: 40px auto; padding: 0 20px; }
+h1 { color: var(--accent); margin-bottom: 4px; }
+.muted { opacity: 0.7; font-size: 13px; }
+.drop {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  border: 2px dashed var(--line); border-radius: 12px; padding: 28px; margin: 20px 0;
+  cursor: pointer; text-align: center;
+}
+.drop.over, .drop:hover { border-color: var(--accent); }
+.drop input { display: none; }
+.now { font-weight: 600; margin-bottom: 8px; }
+video { width: 100%; max-height: 60vh; background: #000; border-radius: 8px; }
+video.audio-only { height: 54px; background: transparent; }
