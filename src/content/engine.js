@@ -145,7 +145,14 @@
         return 'Click anywhere on the page (or press play) once, then try again. Browsers block sound changes until you interact with the page.';
       }
       if (!this.sources.has(media)) {
-        const source = this.ctx.createMediaElementSource(media);
+        let source;
+        try {
+          source = this.ctx.createMediaElementSource(media);
+        } catch {
+          // an older copy of SloMo (from before an update) still holds this
+          // video's sound
+          return 'SloMo was updated while this video was open. Reload this tab to change pitch and EQ again.';
+        }
         source.connect(this.input);
         this.sources.set(media, source);
       }

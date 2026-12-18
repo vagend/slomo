@@ -210,6 +210,20 @@
     emit('power');
   }
   chrome.storage.local.get('enabled').then((got) => setEnabled(got.enabled !== false), () => {});
+
+  // When SloMo is reloaded, updated or removed, this copy of the script is cut
+  // off from it: it can't hear the power switch any more. Put the video back
+  // to normal straight away instead of leaving it stuck on old settings.
+  const watchdog = setInterval(() => {
+    let connected = false;
+    try { connected = !!chrome.runtime.id; } catch { /* cut off */ }
+    if (connected) return;
+    clearInterval(watchdog);
+    enabled = false;
+    applySpeed();
+    engine.setBypass(true);
+    emit('power');
+  }, 1000);
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.enabled) setEnabled(changes.enabled.newValue !== false);
   });

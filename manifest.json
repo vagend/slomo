@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SloMo",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Change the pitch and speed of any song or video, loop the hard parts, shape the sound, and show synced lyrics on top. Made for practicing music.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "sidePanel"],
