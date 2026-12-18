@@ -10,6 +10,7 @@
   const LIMITS = {
     semitones: [-12, 12],
     cents: [-50, 50],
+    formant: [-12, 12],
     speed: [0.25, 2],
     eq: [-12, 12],
   };
@@ -17,6 +18,8 @@
   const defaults = () => ({
     semitones: 0,
     cents: 0,
+    formantOn: true, // off = bypass: formants move with the pitch
+    formant: 0, // semitones; 0 = natural voice
     speed: 1,
     eq: { low: 0, mid: 0, high: 0 },
     a: null, // loop start (seconds)
@@ -41,6 +44,7 @@
 
   const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
   const pitchRatio = () => Math.pow(2, (s.semitones * 100 + s.cents) / 1200);
+  const formantRatio = () => (s.formantOn ? Math.pow(2, s.formant / 12) : pitchRatio());
   const eqIsFlat = () => s.eq.low === 0 && s.eq.mid === 0 && s.eq.high === 0;
 
   // ---------- finding the media element ----------
@@ -163,7 +167,7 @@
 
   async function applyAudio() {
     if (!media) return;
-    const needed = pitchRatio() !== 1 || !eqIsFlat();
+    const needed = pitchRatio() !== 1 || (s.formantOn && s.formant !== 0) || !eqIsFlat();
     if (needed || engine.isAttached(media)) {
       const problem = await engine.attach(media);
       audioMessage = problem;
@@ -171,7 +175,7 @@
     } else {
       audioMessage = null;
     }
-    engine.setPitch(pitchRatio());
+    engine.setPitch(pitchRatio(), formantRatio());
     engine.setEq(s.eq);
   }
 
@@ -201,6 +205,7 @@
     if ('b' in p) p.b = resolveTime(p.b);
     if ('semitones' in p) p.semitones = clamp(Math.round(p.semitones), LIMITS.semitones);
     if ('cents' in p) p.cents = clamp(Math.round(p.cents), LIMITS.cents);
+    if ('formant' in p) p.formant = clamp(Math.round(p.formant * 2) / 2, LIMITS.formant);
     if ('speed' in p) p.speed = clamp(Math.round(p.speed * 100) / 100, LIMITS.speed);
     if ('eq' in p) {
       const eq = { ...s.eq, ...p.eq };
@@ -215,7 +220,8 @@
     }
     save();
     if ('speed' in p) applySpeed();
-    if ('semitones' in p || 'cents' in p || 'eq' in p) await applyAudio();
+    if ('formantOn' in p) p.formantOn = !!p.formantOn;
+    if ('semitones' in p || 'cents' in p || 'formant' in p || 'formantOn' in p || 'eq' in p) await applyAudio();
   }
 
   function transport(action, value) {
@@ -238,7 +244,8 @@
       case 'speed-up': return applyPatch({ speed: s.speed + 0.05 });
       case 'speed-down': return applyPatch({ speed: s.speed - 0.05 });
       case 'toggle-loop': return applyPatch({ loopOn: !s.loopOn });
-      case 'reset': return applyPatch({ semitones: 0, cents: 0, speed: 1, eq: { low: 0, mid: 0, high: 0 } });
+      case 'toggle-formant': return applyPatch({ formantOn: !s.formantOn });
+      case 'reset': return applyPatch({ semitones: 0, cents: 0, formant: 0, speed: 1, eq: { low: 0, mid: 0, high: 0 } });
     }
   }
 

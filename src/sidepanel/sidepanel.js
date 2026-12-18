@@ -54,6 +54,9 @@ function fmtTime(t, decimals = 0) {
   return `${sign}${m}:${secText}`;
 }
 const signed = (n) => (n > 0 ? '+' + n : String(n));
+const formantText = (n) => (n === 0 ? 'Natural' : signed(n));
+
+$('version').textContent = `SloMo v${chrome.runtime.getManifest().version}`;
 
 // Don't overwrite a control the user is touching right now.
 function setValue(el, value) {
@@ -89,6 +92,10 @@ function render(state) {
   $('pitchValue').textContent = signed(s.semitones);
   setValue($('cents'), s.cents);
   $('centsValue').textContent = `${signed(s.cents)} cents`;
+  $('formantOn').checked = s.formantOn;
+  $('formant').disabled = !s.formantOn;
+  setValue($('formant'), s.formant);
+  $('formantValue').textContent = s.formantOn ? formantText(s.formant) : 'Off';
 
   // speed
   const pct = Math.round(s.speed * 100);
@@ -176,7 +183,12 @@ $('fwd5').addEventListener('click', () => transport('skip', 5));
 
 $('pitchUp').addEventListener('click', () => st && set({ semitones: st.settings.semitones + 1 }));
 $('pitchDown').addEventListener('click', () => st && set({ semitones: st.settings.semitones - 1 }));
-$('pitchReset').addEventListener('click', () => set({ semitones: 0, cents: 0 }));
+$('pitchReset').addEventListener('click', () => set({ semitones: 0, cents: 0, formant: 0 }));
+$('formantOn').addEventListener('change', (e) => set({ formantOn: e.target.checked }));
+$('formant').addEventListener('input', (e) => {
+  $('formantValue').textContent = formantText(Number(e.target.value));
+  set({ formant: Number(e.target.value) });
+});
 $('cents').addEventListener('input', (e) => {
   $('centsValue').textContent = `${signed(Number(e.target.value))} cents`;
   set({ cents: Number(e.target.value) });

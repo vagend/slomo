@@ -5,11 +5,18 @@
 // frequency is moved by the pitch ratio, and the result is turned back into
 // sound. Adds fftSize - fftSize/overlap samples of delay (about 32 ms at 48 kHz).
 //
+// Formants: the "tone shape" (spectral envelope) of a sound is what makes a
+// voice sound like that person, or a guitar sound like a guitar. A plain pitch
+// shift moves it along with the notes, which gives chipmunk or monster voices.
+// We measure the envelope of every frame (cepstral smoothing), shift the
+// notes, then put the envelope where the formant setting says: in the same
+// place for natural-sounding voices, or moved up or down on purpose.
+//
 // This file is loaded both inside an AudioWorklet and as a normal script, so it
 // only defines a global class and uses no imports.
 
 class PitchShifter {
-  constructor(fftSize = 2048, overlap = 4) {
+  constructor(fftSize = 2048, overlap = 4, sampleRate = 48000) {
     this.fftSize = fftSize;
     this.overlap = overlap;
     this.step = fftSize / overlap;
@@ -36,6 +43,23 @@ class PitchShifter {
     this.newPeakFreq = new Float64Array(this.half);
     this.nPrevPeaks = 0;
     this.rover = this.latency;
+
+    // Spectral envelope (formants)
+    this.envRe = new Float32Array(fftSize);
+    this.envIm = new Float32Array(fftSize);
+    this.logEnv = new Float32Array(this.half + 1);
+    this.logEnvTarget = new Float32Array(this.half + 1);
+    // Keep detail coarser than ~450 Hz: smooth over the individual harmonics
+    // of a voice or instrument but keep its formants. (Tested: finer than
+    // this starts following the harmonics of high voices; coarser blurs the
+    // formants. Repeated "true envelope" smoothing tested worse here.)
+    const lifter = Math.max(8, Math.round(sampleRate / 450));
+    this.logMag = new Float32Array(this.half + 1);
+    this.lifterWindow = new Float32Array(fftSize);
+    for (let n = 0; n < fftSize; n++) {
+      const q = Math.min(n, fftSize - n);
+      this.lifterWindow[n] = q > lifter ? 0 : (0.5 + 0.5 * Math.cos((Math.PI * q) / (lifter + 1))) / fftSize;
+    }
 
     this.window = new Float32Array(fftSize);
     for (let k = 0; k < fftSize; k++) {
@@ -65,11 +89,28 @@ class PitchShifter {
     this.lastPhase.fill(0);
     this.nPrevPeaks = 0;
     this.rover = this.latency;
+
+    // Spectral envelope (formants)
+    this.envRe = new Float32Array(fftSize);
+    this.envIm = new Float32Array(fftSize);
+    this.logEnv = new Float32Array(this.half + 1);
+    this.logEnvTarget = new Float32Array(this.half + 1);
+    // Keep detail coarser than ~450 Hz: smooth over the individual harmonics
+    // of a voice or instrument but keep its formants. (Tested: finer than
+    // this starts following the harmonics of high voices; coarser blurs the
+    // formants. Repeated "true envelope" smoothing tested worse here.)
+    const lifter = Math.max(8, Math.round(sampleRate / 450));
+    this.logMag = new Float32Array(this.half + 1);
+    this.lifterWindow = new Float32Array(fftSize);
+    for (let n = 0; n < fftSize; n++) {
+      const q = Math.min(n, fftSize - n);
+      this.lifterWindow[n] = q > lifter ? 0 : (0.5 + 0.5 * Math.cos((Math.PI * q) / (lifter + 1))) / fftSize;
+    }
   }
 
   // In-place radix-2 FFT. sign = -1 forward, +1 inverse (not normalized).
-  fft(sign) {
-    const n = this.fftSize, re = this.re, im = this.im, rev = this.bitRev;
+  fft(sign, re = this.re, im = this.im) {
+    const n = this.fftSize, rev = this.bitRev;
     for (let i = 0; i < n; i++) {
       const j = rev[i];
       if (j > i) {
@@ -94,7 +135,32 @@ class PitchShifter {
     }
   }
 
-  processFrame(ratio) {
+  // Smoothed log-magnitude spectrum of the current frame, into this.logEnv.
+  computeEnvelope(mag, maxMag) {
+    const { half, logEnv, logMag } = this;
+    const floor = maxMag * 1e-4 + 1e-12; // ignore anything 80 dB down
+    for (let k = 0; k <= half; k++) logMag[k] = Math.log(mag[k] + floor);
+    this.smooth(logMag, logEnv);
+  }
+
+  // Cepstral smoothing of a log spectrum (half + 1 values) into out.
+  smooth(logSpec, out) {
+    const { fftSize, half, envRe, envIm } = this;
+    for (let k = 0; k <= half; k++) {
+      envRe[k] = logSpec[k];
+      if (k > 0 && k < half) envRe[fftSize - k] = logSpec[k];
+    }
+    envIm.fill(0);
+    this.fft(1, envRe, envIm); // -> cepstrum
+    for (let n = 0; n < fftSize; n++) {
+      envRe[n] *= this.lifterWindow[n];
+      envIm[n] = 0;
+    }
+    this.fft(-1, envRe, envIm); // -> smoothed log spectrum
+    for (let k = 0; k <= half; k++) out[k] = envRe[k];
+  }
+
+  processFrame(ratio, formantRatio) {
     const { fftSize, half, overlap, step, re, im, window } = this;
     const expected = (2 * Math.PI * step) / fftSize; // phase advance per hop, per bin
     const TWO_PI = 2 * Math.PI;
@@ -119,6 +185,21 @@ class PitchShifter {
       freq[k] = k + (overlap * d) / TWO_PI;
       if (m > maxMag) maxMag = m;
     }
+
+    // Where the formants should end up. When they simply move with the pitch
+    // (formantRatio === ratio) nothing needs correcting.
+    const fixFormants = Math.abs(formantRatio - ratio) > 1e-6;
+    const logEnv = this.logEnv, logEnvTarget = this.logEnvTarget;
+    if (fixFormants) {
+      this.computeEnvelope(mag, maxMag);
+      for (let d = 0; d <= half; d++) {
+        const x = d / formantRatio;
+        if (x >= half) { logEnvTarget[d] = logEnv[half]; continue; }
+        const i = Math.floor(x), f = x - i;
+        logEnvTarget[d] = logEnv[i] * (1 - f) + logEnv[i + 1] * f;
+      }
+    }
+    const MAX_BOOST = Math.log(8), MAX_CUT = -Math.log(16);
 
     // Find the peaks (the individual tones in the sound).
     const peaks = this.peaks;
@@ -173,8 +254,15 @@ class PitchShifter {
         const dest = k + shift;
         if (dest < 0 || dest > half) continue;
         const ph = peakPhase + phase[k] - phase[kp];
-        synRe[dest] += mag[k] * Math.cos(ph);
-        synIm[dest] += mag[k] * Math.sin(ph);
+        let m = mag[k];
+        if (fixFormants) {
+          // take off the tone shape where the sound came from, put back the
+          // one wanted where it lands (limited, so noise isn't blown up)
+          const g = logEnvTarget[dest] - logEnv[k];
+          m *= Math.exp(g > MAX_BOOST ? MAX_BOOST : g < MAX_CUT ? MAX_CUT : g);
+        }
+        synRe[dest] += m * Math.cos(ph);
+        synIm[dest] += m * Math.sin(ph);
       }
     }
     // Remember this frame's peaks for the next one.
@@ -199,14 +287,17 @@ class PitchShifter {
   }
 
   // Shift `input` into `output` (same length). ratio 2 = one octave up.
-  process(input, output, ratio) {
+  // formantRatio: where the formants go. 1 = stay put (natural voices);
+  // equal to ratio = move with the pitch (classic chipmunk effect); the
+  // default is the classic effect.
+  process(input, output, ratio, formantRatio = ratio) {
     for (let i = 0; i < input.length; i++) {
       this.inFifo[this.rover] = input[i];
       output[i] = this.outFifo[this.rover - this.latency];
       this.rover++;
       if (this.rover >= this.fftSize) {
         this.rover = this.latency;
-        this.processFrame(ratio);
+        this.processFrame(ratio, formantRatio);
       }
     }
   }

@@ -3,10 +3,14 @@
 A Chrome extension for practicing music. Change the pitch and speed of any song
 or video, loop the hard parts, and shape the sound with an EQ.
 
-## What it does (version 1)
+## What it does (version 0.2)
 
 - **Pitch:** shift up or down by up to 12 semitones, with fine-tuning in cents.
-  The speed stays the same.
+  The speed stays the same, and voices keep sounding natural instead of like
+  chipmunks or monsters.
+- **Formant:** change the tone of voices and instruments (brighter or darker)
+  without changing the pitch. 0 = natural. Untick the box to bypass it, so the
+  tone moves with the pitch as in a classic pitch shifter.
 - **Speed:** 25% to 200% without changing the pitch.
 - **Loops:** set A and B points (buttons, drag on the timeline, or nudge by
   0.1 s), and save as many named loops per song as you like.
@@ -17,7 +21,7 @@ or video, loop the hard parts, and shape the sound with an EQ.
   your computer.
 - **Side panel:** the controls stay open next to the page.
 - **Keyboard shortcuts:** Alt+Shift+↑/↓ for pitch, Alt+Shift+→/← for speed.
-  Loop on/off and reset can be given keys at `chrome://extensions/shortcuts`.
+  Loop on/off, formant on/off and reset can be given keys at `chrome://extensions/shortcuts`.
 
 ## Install (developer mode)
 
@@ -53,8 +57,10 @@ page.
 ## How it works
 
 - `src/dsp/pitch-shifter.js`: a phase-vocoder pitch shifter with phase
-  locking around spectral peaks. It adds about 32 ms of delay, and only while
-  the pitch is changed.
+  locking around spectral peaks. It measures each moment's spectral envelope
+  (cepstral smoothing) and puts it back after shifting, so formants stay where
+  they were. It adds about 32 ms of delay, and only while pitch or formant is
+  changed.
 - `src/dsp/pitch-worklet.js`: runs the shifter on Chrome's audio thread
   (AudioWorklet). On sites whose security rules block that, the extension falls
   back to a ScriptProcessor running the same code.
@@ -70,11 +76,11 @@ page.
 npm test
 ```
 
-This checks that the pitch shifter hits the right frequency (within 5 cents)
-and keeps the volume steady for shifts from −12 to +12 semitones.
+This checks that the pitch shifter hits the right frequency (within 5 cents),
+keeps the volume steady for shifts from −12 to +12 semitones, and keeps
+formants in place (or moves them when asked).
 
 ## Planned
 
-- Version 2: clips and sequences, formant control, varispeed, vocal reducer,
-  sync across computers.
+- Next: clips and sequences, varispeed, vocal reducer, sync across computers.
 - Version 3: tempo detection, chord detection, stem separation.

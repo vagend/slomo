@@ -31,6 +31,7 @@
       this.ctx = null;
       this.sources = new WeakMap(); // media element -> MediaElementSourceNode
       this.ratio = 1;
+      this.formant = 1;
       this.eq = { low: 0, mid: 0, high: 0 };
       this.mode = null; // 'worklet' or 'script'
       this.setupPromise = null;
@@ -68,15 +69,16 @@
           outputChannelCount: [2],
         });
         this.shifter.parameters.get('ratio').value = this.ratio;
+        this.shifter.parameters.get('formant').value = this.formant;
         this.mode = 'worklet';
       } catch (err) {
         const node = ctx.createScriptProcessor(2048, 2, 2);
-        const shifters = [new PitchShifter(), new PitchShifter()];
+        const shifters = [new PitchShifter(2048, 4, ctx.sampleRate), new PitchShifter(2048, 4, ctx.sampleRate)];
         node.onaudioprocess = (e) => {
           const inBuf = e.inputBuffer, outBuf = e.outputBuffer;
           for (let c = 0; c < outBuf.numberOfChannels; c++) {
             const src = inBuf.getChannelData(Math.min(c, inBuf.numberOfChannels - 1));
-            shifters[c].process(src, outBuf.getChannelData(c), this.ratio);
+            shifters[c].process(src, outBuf.getChannelData(c), this.ratio, this.formant);
           }
         };
         this.shifter = node;
@@ -107,12 +109,17 @@
       return null;
     }
 
-    // Skip the pitch shifter entirely when pitch is unchanged: cleanest sound.
+    // Skip the pitch shifter entirely when pitch and formant are unchanged:
+    // cleanest sound.
+    shifting() {
+      return this.ratio !== 1 || this.formant !== 1;
+    }
+
     route() {
       if (!this.ctx) return;
       this.input.disconnect();
       this.shifter.disconnect();
-      if (this.ratio !== 1) {
+      if (this.shifting()) {
         this.input.connect(this.shifter);
         this.shifter.connect(this.low);
       } else {
@@ -120,13 +127,16 @@
       }
     }
 
-    setPitch(ratio) {
-      const wasShifting = this.ratio !== 1;
+    // ratio: pitch change. formant: where formants go (1 = natural voice).
+    setPitch(ratio, formant = 1) {
+      const wasShifting = this.shifting();
       this.ratio = ratio;
+      this.formant = formant;
       if (this.mode === 'worklet' && this.ctx) {
         this.shifter.parameters.get('ratio').setValueAtTime(ratio, this.ctx.currentTime);
+        this.shifter.parameters.get('formant').setValueAtTime(formant, this.ctx.currentTime);
       }
-      if (wasShifting !== (ratio !== 1)) this.route();
+      if (wasShifting !== this.shifting()) this.route();
     }
 
     setEq(eq) {

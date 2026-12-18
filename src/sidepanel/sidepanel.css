@@ -103,7 +103,10 @@ button.link:hover { text-decoration: underline; }
 .readout small { color: var(--muted); font-size: 11px; }
 
 input[type=range] { width: 100%; accent-color: var(--accent); }
-.slider-row { display: grid; grid-template-columns: 62px minmax(0, 1fr) 76px; align-items: center; gap: 8px; font-size: 13px; }
+.slider-row { display: grid; grid-template-columns: 82px minmax(0, 1fr) 76px; align-items: center; gap: 8px; font-size: 13px; }
+.slider-row .check { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.slider-row .check input { accent-color: var(--accent); margin: 0; width: 15px; height: 15px; }
+.slider-row input[type=range]:disabled { opacity: 0.35; }
 .slider-row output { text-align: right; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .presets { display: flex; gap: 6px; margin-top: 6px; }
@@ -165,3 +168,4 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .saved-loops button { font-size: 12px; padding: 2px 6px; }
 
 footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+.version { width: 100%; text-align: center; color: var(--muted); font-size: 11px; margin-top: 6px; }

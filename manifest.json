@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SloMo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Change the pitch and speed of any song or video, loop the hard parts, and shape the sound with an EQ. Made for practicing music.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "sidePanel"],
@@ -60,8 +60,11 @@
     "toggle-loop": {
       "description": "Turn the loop on or off"
     },
+    "toggle-formant": {
+      "description": "Turn formant correction on or off"
+    },
     "reset": {
-      "description": "Reset pitch, speed and EQ"
+      "description": "Reset pitch, formant, speed and EQ"
     }
   }
 }
