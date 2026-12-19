@@ -514,7 +514,9 @@
     title() {
       const m = doc && doc.meta;
       if (m && m.artist && m.track) return `${m.artist} - ${m.track}`;
-      return (mediaInfo().title || mediaInfo().pageTitle || 'SloMo video').replace(/\s*[-|]\s*YouTube\s*$/i, '');
+      return (mediaInfo().title || mediaInfo().pageTitle || 'SloMo video')
+        .replace(/\s*[-|]\s*YouTube\s*$/i, '')
+        .replace(/\.(mp4|m4v|mov|mkv|webm|avi|mp3|m4a|wav|flac|ogg|opus|aac)$/i, ''); // a file's extension
     },
   };
 
