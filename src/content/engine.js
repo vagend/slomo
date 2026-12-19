@@ -228,7 +228,7 @@
         } catch {
           // an older copy of SloMo (from before an update) still holds this
           // video's sound
-          return 'SloMo was updated while this video was open. Reload this tab to change pitch and EQ again.';
+          return 'SloMo was updated while this video was open. Reload this tab (Cmd+R, or F5 on Windows) to use pitch, EQ and recording again. If this still shows after reloading, another extension may be using this video\u2019s sound.';
         }
         source.connect(this.input);
         this.sources.set(media, source);
