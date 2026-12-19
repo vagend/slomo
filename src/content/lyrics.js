@@ -452,12 +452,24 @@
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
   }
 
-  function draw(now) {
+  // Once per animation frame (the overlay and the recorder may both draw).
+  function tick(now) {
+    if (now === lastFrame) return;
     const dt = Math.min(0.1, (now - (lastFrame || now)) / 1000);
     lastFrame = now;
+    shake *= Math.exp(-dt * 9);
+  }
+
+  function draw(now) {
+    tick(now);
     const c = ctx2d, w = canvas.width, h = canvas.height;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, w, h);
+    drawLyrics(c, w, h);
+  }
+
+  // The lyrics (and the dimming behind them) for this moment, onto any canvas.
+  function drawLyrics(c, w, h) {
     if (style.dim > 0) { c.fillStyle = `rgba(0,0,0,${clamp(style.dim / 100, 0, 0.9)})`; c.fillRect(0, 0, w, h); }
 
     const t = lyricTime();
@@ -487,8 +499,24 @@
       drawNext(c, L, 1);
       c.restore();
     }
-    shake *= Math.exp(-dt * 9);
   }
+
+  // For the lyric video recorder (recorder.js): the same picture as on screen.
+  const showing = () => !!(doc && style.show && page.enabled() && doc.lines.some((l) => l.t != null));
+  KS.lyrics = {
+    showing,
+    drawOnto(c, w, h, now) {
+      if (!showing()) return;
+      tick(now);
+      drawLyrics(c, w, h);
+    },
+    // a file name for the video: "Artist - Song"
+    title() {
+      const m = doc && doc.meta;
+      if (m && m.artist && m.track) return `${m.artist} - ${m.track}`;
+      return (mediaInfo().title || mediaInfo().pageTitle || 'SloMo video').replace(/\s*[-|]\s*YouTube\s*$/i, '');
+    },
+  };
 
   function loop(now) {
     raf = 0;

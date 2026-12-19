@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SloMo",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Change the pitch and speed of any song or video, loop the hard parts, shape the sound, and show synced lyrics on top. Made for practicing music.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "unlimitedStorage", "sidePanel"],
@@ -33,7 +33,7 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["src/dsp/pitch-shifter.js", "src/content/engine.js", "src/content/content.js", "src/shared/lyric-looks.js", "src/content/lyrics.js"],
+      "js": ["src/dsp/pitch-shifter.js", "src/content/engine.js", "src/content/content.js", "src/shared/lyric-looks.js", "src/content/lyrics.js", "src/content/recorder.js"],
       "all_frames": true,
       "run_at": "document_idle"
     }

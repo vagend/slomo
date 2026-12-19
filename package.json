@@ -1,6 +1,6 @@
 {
   "name": "slomo",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "Chrome extension for practicing music: pitch, speed, loops and EQ for any video or song.",
   "scripts": {

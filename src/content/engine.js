@@ -318,6 +318,16 @@
       if (wasShifting !== this.shifting()) this.route();
     }
 
+    // The sound as you hear it (after pitch, speed and EQ), for recording.
+    recordStream() {
+      if (!this.ctx) return null;
+      if (!this.recDest) {
+        this.recDest = this.ctx.createMediaStreamDestination();
+        this.high.connect(this.recDest);
+      }
+      return this.recDest.stream;
+    }
+
     // Power switch: pass the original sound straight through.
     setBypass(bypassed) {
       if (this.bypassed === bypassed) return;

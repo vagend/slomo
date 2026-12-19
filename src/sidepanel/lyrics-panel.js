@@ -490,3 +490,41 @@ $('lyrCaps').addEventListener('change', (e) => setStyle({ caps: e.target.checked
 $('lyrChrome').addEventListener('change', (e) => setStyle({ chrome: e.target.checked }));
 $('lyrShake').addEventListener('change', (e) => setStyle({ shake: e.target.checked }));
 $('lyrNext').addEventListener('change', (e) => setStyle({ showNext: e.target.checked }));
+
+// ---------- make a video ----------
+
+let recMode = 'song';
+for (const b of document.querySelectorAll('[data-rec]')) {
+  b.addEventListener('click', () => {
+    recMode = b.dataset.rec;
+    for (const x of document.querySelectorAll('[data-rec]')) x.classList.toggle('on', x === b);
+  });
+}
+let recState = 'idle';
+$('recGo').addEventListener('click', () => {
+  if (recState === 'recording') send({ type: 'recordStop' });
+  else if (recState === 'idle') send({ type: 'recordStart', mode: recMode });
+});
+
+window.addEventListener('slomo-state', (e) => {
+  const st = e.detail;
+  const r = st && st.recording;
+  if (!r) return;
+  recState = r.state;
+  const go = $('recGo');
+  go.disabled = r.state === 'starting' || r.state === 'saving';
+  go.classList.toggle('recording', r.state === 'recording');
+  go.textContent = r.state === 'recording' ? '\u25a0 Stop and save' : r.state === 'saving' ? 'Saving\u2026' : r.state === 'starting' ? 'Starting\u2026' : '\u25cf Record';
+  $('recFormat').textContent = r.format ? `${r.format.toUpperCase()} file` : '';
+  $('recLive').hidden = r.state !== 'recording';
+  if (r.state === 'recording') {
+    $('recTime').textContent = r.length ? `${fmt(r.position)} / ${fmt(r.length)}` : fmt(r.position);
+    $('recProgress').style.width = r.length ? `${Math.min(100, (r.position / r.length) * 100)}%` : '0';
+    $('recSize').textContent = r.bytes ? `${Math.round(r.bytes / 1e6)} MB` : '';
+  }
+  let msg = r.message, warn = false;
+  if (r.state === 'recording' && r.hidden) { msg = 'The video\u2019s tab is hidden, so the recording has paused its picture. Switch back to that tab.'; warn = true; }
+  $('recStatus').hidden = !msg;
+  $('recStatus').textContent = msg || '';
+  $('recStatus').classList.toggle('warn', warn || (!!msg && !/^Saved/.test(msg)));
+});

@@ -263,6 +263,13 @@ textarea { width: 100%; resize: vertical; font-size: 13px; }
 .seg button:first-child { border-radius: 7px 0 0 7px; }
 .seg button:last-child { border-radius: 0 7px 7px 0; }
 .seg button + button { border-left: none; }
+.rec-btn { margin-top: 10px; }
+.rec-btn.recording { background: #d93636; border-color: #d93636; color: #fff; }
+.rec-live { margin-top: 10px; }
+.rec-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.rec-bar div { height: 100%; width: 0; background: #d93636; transition: width 0.3s; }
+.rec-row { display: flex; justify-content: space-between; margin-top: 4px; font-size: 13px; font-variant-numeric: tabular-nums; }
+#recStatus.warn { color: var(--warn-text); background: var(--warn-bg); padding: 6px 8px; border-radius: 6px; }
 .engine-row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
 .engine-row .seg { margin-top: 0; }
 .seg button.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-soft); }

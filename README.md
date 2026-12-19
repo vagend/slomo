@@ -3,7 +3,7 @@
 A Chrome extension for practicing music. Change the pitch and speed of any song
 or video, loop the hard parts, and shape the sound with an EQ.
 
-## What it does (version 0.7)
+## What it does (version 0.8)
 
 - **Power switch:** turn SloMo off in every tab with one click (top of the
   side panel). Videos then play with their original pitch, speed and sound;
@@ -47,6 +47,13 @@ or video, loop the hard parts, and shape the sound with an EQ.
     Poster, Karaoke, Clean) set several of these at once.
   - Works in YouTube fullscreen, follows speed and loops, and allows for the
     pitch engine's delay.
+  - **Make a video:** record the whole song, the A–B loop, or from the
+    current spot. SloMo draws the video picture and your lyrics (same look and
+    animations as on screen) into a video file, with the sound as you hear it
+    (pitch, speed, EQ), and saves it to your Downloads as MP4 (WebM where MP4
+    isn't available), up to 1080p. It records in real time; keep the tab
+    visible while it does. Lyrics and music are usually copyrighted: fine for
+    your own practice, but posting them publicly can get them taken down.
   - Lyrics are saved per song.
 - **Remembers each song:** pitch, speed, EQ and loops are saved per video or
   file and come back the next time you open it.
@@ -118,6 +125,9 @@ artist and song name to lrclib.net. Everything else stays in your browser.
   Speed uses the browser's own pitch-preserving playback rate.
 - `src/content/lyrics.js`: stores lyrics per song, tap-to-sync, and draws the
   lyrics over the video.
+- `src/content/recorder.js`: the lyric video recorder (canvas + MediaRecorder;
+  the picture is held back by the pitch engine's delay so it stays in sync
+  with the sound).
 - `src/shared/lyrics-util.js`: LRC reading/writing, guessing artist and song
   from a title, LRCLIB search.
 - `src/shared/lyric-looks.js`: the lyric fonts, animations and quick looks.

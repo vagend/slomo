@@ -285,6 +285,23 @@
         <label class="check"><input id="lyrNext" type="checkbox"> Show next line</label>
       </div>
     </section>
+
+    <section id="recordSection">
+      <div class="section-head"><h2>Make a video</h2><span id="recFormat" class="muted small"></span></div>
+      <p class="muted small">Saves the video with your lyrics on it, and the sound as you hear it (pitch, speed, EQ).</p>
+      <div class="seg" id="recModes">
+        <button data-rec="song" class="on">Whole song</button>
+        <button data-rec="loop">Loop A&ndash;B</button>
+        <button data-rec="here">From here</button>
+      </div>
+      <button id="recGo" class="primary wide rec-btn">&#9679; Record</button>
+      <div id="recLive" class="rec-live" hidden>
+        <div class="rec-bar"><div id="recProgress"></div></div>
+        <div class="rec-row"><span id="recTime">0:00</span><span id="recSize" class="muted small"></span></div>
+      </div>
+      <p id="recStatus" class="small" hidden></p>
+      <p class="muted small">Keep the video&rsquo;s tab open and visible while it records. Recording happens in real time.</p>
+    </section>
   </main>
 
   <footer>

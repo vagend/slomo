@@ -55,6 +55,16 @@
     audioDelay: () => engine.audioDelay(),
     on: (name, fn) => listeners[name].push(fn),
     handlers: {}, // msg.type -> async (msg) => void
+    settings: () => s,
+    loopSuspended: false, // the recorder plays straight through
+    // route the sound through SloMo (if it isn't yet) and get it as a stream
+    recordAudio: async () => {
+      if (!media) return { problem: 'There is no video playing on this page.' };
+      const problem = await engine.attach(media);
+      if (problem) return { problem };
+      await applyAudio();
+      return { stream: engine.recordStream() };
+    },
     extraState: {}, // name -> () => value, merged into the state
   };
 
@@ -248,7 +258,7 @@
   // ---------- loops ----------
 
   setInterval(() => {
-    if (!media || !enabled || !s.loopOn || s.a == null || s.b == null || s.b <= s.a) return;
+    if (!media || !enabled || !s.loopOn || s.a == null || s.b == null || s.b <= s.a || KS.page.loopSuspended) return;
     if (media.paused || media.seeking) return;
     if (media.currentTime >= s.b) media.currentTime = s.a;
   }, 15);
