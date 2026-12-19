@@ -1,7 +1,10 @@
 // Real-time pitch shifting with the Rubber Band Library (GPL), running on
 // the browser's audio thread. The page sends the .wasm file's bytes in
 // processorOptions.wasm, and pitch settings through the port:
-//   { pitch: ratio, formantOn: bool, formant: ratio }
+//   { pitch: ratio, formantOn: bool, formant: ratio, rate: number }
+// rate: the video's playback rate when the browser slows it down like a
+// record (pitch drops with it). We then raise the pitch and the formants back
+// by 1/rate, so slowed-down music keeps its pitch and tone.
 // It answers { ready: true, latency: seconds } once it's running, or
 // { error: message }.
 
@@ -16,7 +19,7 @@ class RubberBandProcessor extends AudioWorkletProcessor {
     super();
     this.rb = null;
     this.state = 0;
-    this.pending = { pitch: 1, formantOn: true, formant: 1 };
+    this.pending = { pitch: 1, formantOn: true, formant: 1, rate: 1 };
     this.applied = null;
     this.fifo = [new Float32Array(FIFO), new Float32Array(FIFO)];
     this.read = 0;
@@ -77,15 +80,22 @@ class RubberBandProcessor extends AudioWorkletProcessor {
   }
 
   applySettings() {
-    const p = this.pending, a = this.applied;
+    const p = this.pending;
     const rb = this.rb, st = this.state;
-    if (!a || a.pitch !== p.pitch) rb.rubberband_set_pitch_scale(st, p.pitch);
-    if (!a || a.formantOn !== p.formantOn) {
-      rb.rubberband_set_formant_option(st, p.formantOn ? O.RubberBandOptionFormantPreserved : O.RubberBandOptionFormantShifted);
-    }
-    if (!a || a.formant !== p.formant || a.formantOn !== p.formantOn || a.pitch !== p.pitch) {
-      // formant scale: 0 = automatic (follow the formant option)
-      rb.rubberband_set_formant_scale(st, p.formantOn && p.formant !== 1 ? p.formant : 0);
+    const rate = p.rate > 0 ? p.rate : 1;
+    const scale = p.pitch / rate; // total pitch change the engine makes
+    rb.rubberband_set_pitch_scale(st, scale);
+    if (rate === 1 && !p.formantOn) {
+      // classic: the tone moves with the pitch
+      rb.rubberband_set_formant_option(st, O.RubberBandOptionFormantShifted);
+      rb.rubberband_set_formant_scale(st, 0);
+    } else {
+      // Where the formants should end up, relative to the input. A video
+      // slowed like a record already has them moved by `rate`.
+      const want = rate === 1 ? p.formant : (p.formantOn ? p.formant : p.pitch) / rate;
+      // Rubber Band's formant scale is applied on top of the pitch change.
+      rb.rubberband_set_formant_option(st, O.RubberBandOptionFormantPreserved);
+      rb.rubberband_set_formant_scale(st, want / scale);
     }
     this.applied = { ...p };
   }
@@ -117,7 +127,7 @@ class RubberBandProcessor extends AudioWorkletProcessor {
     const n = out[0] ? out[0].length : 128;
     if (!this.rb) { out.forEach((ch) => ch.fill(0)); return true; }
     const p = this.pending, a = this.applied;
-    if (p.pitch !== a.pitch || p.formantOn !== a.formantOn || p.formant !== a.formant) this.applySettings();
+    if (p.pitch !== a.pitch || p.formantOn !== a.formantOn || p.formant !== a.formant || p.rate !== a.rate) this.applySettings();
 
     const input = inputs[0] || [];
     // not connected (pitch is back at 0): don't spend CPU

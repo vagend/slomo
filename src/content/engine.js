@@ -51,6 +51,9 @@
       this.choice = 'studio';
       this.rbNode = undefined; // Rubber Band node, once tried (null if it can't load)
       this.rbLatency = 0.064;
+      // playback rate when the video is slowed like a record and the Studio
+      // engine puts the pitch back (1 = not doing that)
+      this.rate = 1;
       this.ss = undefined; // Signalsmith node, once tried (null if it can't load)
       this.ssBlock = 0;
       this.ssLatency = 0.12;
@@ -244,7 +247,26 @@
     // cleanest sound, no delay.
     shifting() {
       const { semitones, formantOn, formant } = this.pitch;
-      return !this.bypassed && (semitones !== 0 || (formantOn && formant !== 0));
+      return !this.bypassed && (semitones !== 0 || (formantOn && formant !== 0) || this.rateCompensating());
+    }
+
+    // Studio engine: it can put back the pitch of a video slowed like a record.
+    canCompensate() {
+      return this.mode === 'rubberband' && !this.bypassed;
+    }
+    // ...and will be used for that if this.choice is honoured
+    wantsStudio() {
+      return this.choice === 'studio' && this.rbNode !== null;
+    }
+    rateCompensating() {
+      return this.mode === 'rubberband' && this.rate !== 1;
+    }
+    setRate(rate) {
+      if (rate === this.rate) return;
+      const wasShifting = this.shifting();
+      this.rate = rate;
+      this.applyPitch();
+      if (wasShifting !== this.shifting()) this.route();
     }
 
     route() {
@@ -269,7 +291,7 @@
       if (!this.ctx || !this.shifter) return;
       if (this.mode === 'rubberband') {
         const { semitones, formantOn, formant } = this.pitch;
-        this.shifter.port.postMessage({ pitch: Math.pow(2, semitones / 12), formantOn, formant: Math.pow(2, formant / 12) });
+        this.shifter.port.postMessage({ pitch: Math.pow(2, semitones / 12), formantOn, formant: Math.pow(2, formant / 12), rate: this.rate });
       } else if (this.mode === 'signalsmith') {
         const { semitones, formantOn, formant } = this.pitch;
         this.shifter.schedule({

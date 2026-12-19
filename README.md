@@ -3,7 +3,7 @@
 A Chrome extension for practicing music. Change the pitch and speed of any song
 or video, loop the hard parts, and shape the sound with an EQ.
 
-## What it does (version 0.6)
+## What it does (version 0.7)
 
 - **Power switch:** turn SloMo off in every tab with one click (top of the
   side panel). Videos then play with their original pitch, speed and sound;
@@ -20,7 +20,10 @@ or video, loop the hard parts, and shape the sound with an EQ.
   most accurate formants, best on guitar bends and vibrato, 64 ms delay),
   Smooth (Signalsmith Stretch), Tight (Signalsmith with a shorter window) or
   Basic (SloMo's own simpler shifter). Applies to all tabs.
-- **Speed:** 25% to 200% without changing the pitch.
+- **Speed:** 25% to 200% without changing the pitch. With the Studio engine,
+  Chrome changes the speed like a record and Rubber Band puts the pitch and
+  tone back, which sounds much cleaner at slow speeds than Chrome's own
+  pitch-keeping (used with the other engines, and when Studio can't start).
 - **Loops:** set A and B points (buttons, drag on the timeline, or nudge), and
   save as many named loops per song as you like. Zoom the timeline (+/−,
   "Fit loop", or scroll on it; Shift+scroll moves along) down to a 1-second

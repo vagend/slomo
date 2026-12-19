@@ -161,10 +161,15 @@
 
   // ---------- applying settings ----------
 
+  // With the Studio engine, slowed-down (or sped-up) playback sounds much
+  // better if the browser changes speed like a record and the engine puts the
+  // pitch back, than with the browser's own pitch-keeping.
   function applySpeed() {
     if (!media) return;
-    media.preservesPitch = true;
     const target = enabled ? s.speed : 1;
+    const studio = enabled && engine.isAttached(media) && engine.canCompensate();
+    engine.setRate(studio ? target : 1);
+    media.preservesPitch = !(studio && target !== 1);
     if (Math.abs(media.playbackRate - target) > 1e-4) {
       ownRateChange = true;
       media.playbackRate = target;
@@ -179,6 +184,8 @@
     if (Math.abs(rate - s.speed) > 1e-4 && rate >= LIMITS.speed[0] && rate <= LIMITS.speed[1]) {
       s.speed = rate;
       save();
+      applySpeed();
+      applyAudio();
     }
   }
 
@@ -189,7 +196,7 @@
       audioMessage = null;
       return;
     }
-    if (pitchChanged() || !eqIsFlat() || engine.isAttached(media)) {
+    if (pitchChanged() || !eqIsFlat() || engine.isAttached(media) || (s.speed !== 1 && engine.wantsStudio())) {
       const problem = await engine.attach(media);
       audioMessage = problem;
       if (problem) return;
@@ -199,6 +206,7 @@
     engine.setBypass(false);
     engine.setPitch({ semitones: s.semitones + s.cents / 100, formantOn: s.formantOn, formant: s.formant });
     engine.setEq(s.eq);
+    applySpeed(); // the engine may be able to take over the slow-down now
   }
 
   // ---------- power switch ----------
@@ -210,7 +218,7 @@
     emit('power');
   }
   chrome.storage.local.get(['enabled', 'engineChoice']).then((got) => {
-    if (got.engineChoice) engine.setChoice(got.engineChoice);
+    if (got.engineChoice) engine.setChoice(got.engineChoice).then(() => applyAll());
     setEnabled(got.enabled !== false);
   }, () => {});
 
@@ -229,7 +237,7 @@
   }, 1000);
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.enabled) setEnabled(changes.enabled.newValue !== false);
-    if (area === 'local' && changes.engineChoice) engine.setChoice(changes.engineChoice.newValue);
+    if (area === 'local' && changes.engineChoice) engine.setChoice(changes.engineChoice.newValue).then(() => applyAll());
   });
 
   async function applyAll() {
@@ -274,7 +282,7 @@
     save();
     if ('speed' in p) applySpeed();
     if ('formantOn' in p) p.formantOn = !!p.formantOn;
-    if ('semitones' in p || 'cents' in p || 'formant' in p || 'formantOn' in p || 'eq' in p) await applyAudio();
+    if ('semitones' in p || 'cents' in p || 'formant' in p || 'formantOn' in p || 'eq' in p || 'speed' in p) await applyAudio();
   }
 
   function transport(action, value) {
