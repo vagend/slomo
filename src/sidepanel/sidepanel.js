@@ -60,8 +60,12 @@ const signed = (n) => (n > 0 ? '+' + n : String(n));
 const formantText = (n) => (n === 0 ? 'Natural' : signed(n));
 
 const VERSION = `SloMo v${chrome.runtime.getManifest().version}`;
-const ENGINE_NAMES = { signalsmith: 'Signalsmith engine', worklet: 'basic engine', script: 'basic engine (slow mode)' };
-const engineLabel = (audio) => (audio.mode === 'signalsmith' && audio.choice === 'tight' ? 'Signalsmith engine, tight' : ENGINE_NAMES[audio.mode]);
+const ENGINE_NAMES = { rubberband: 'Rubber Band engine', signalsmith: 'Signalsmith engine', worklet: 'basic engine', script: 'basic engine (slow mode)' };
+const engineLabel = (audio) => {
+  if (audio.mode === 'signalsmith' && audio.choice === 'tight') return 'Signalsmith engine, tight';
+  if (audio.mode !== 'rubberband' && audio.choice === 'studio' && audio.active) return `${ENGINE_NAMES[audio.mode]} (Studio couldn\u2019t start here)`;
+  return ENGINE_NAMES[audio.mode];
+};
 $('version').textContent = VERSION;
 
 // ---------- power switch ----------
@@ -83,7 +87,7 @@ $('power').addEventListener('change', (e) => chrome.storage.local.set({ enabled:
 // ---------- pitch engine choice (shared by all tabs) ----------
 
 function showEngineChoice(choice) {
-  document.querySelectorAll('#engineButtons button').forEach((b) => b.classList.toggle('on', b.dataset.engine === (choice || 'smooth')));
+  document.querySelectorAll('#engineButtons button').forEach((b) => b.classList.toggle('on', b.dataset.engine === (choice || 'studio')));
 }
 chrome.storage.local.get('engineChoice').then((got) => showEngineChoice(got.engineChoice));
 chrome.storage.onChanged.addListener((changes, area) => {

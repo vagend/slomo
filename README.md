@@ -3,7 +3,7 @@
 A Chrome extension for practicing music. Change the pitch and speed of any song
 or video, loop the hard parts, and shape the sound with an EQ.
 
-## What it does (version 0.5)
+## What it does (version 0.6)
 
 - **Power switch:** turn SloMo off in every tab with one click (top of the
   side panel). Videos then play with their original pitch, speed and sound;
@@ -16,9 +16,10 @@ or video, loop the hard parts, and shape the sound with an EQ.
 - **Formant:** change the tone of voices and instruments (brighter or darker)
   without changing the pitch. 0 = natural. Untick the box to bypass it, so the
   tone moves with the pitch as in a classic pitch shifter.
-- **Engine:** Smooth (Signalsmith Stretch, the default), Tight (the same
-  engine with a shorter window: better on vibrato, fast notes and drums, and
-  less delay) or Basic (SloMo's own simpler shifter). Applies to all tabs.
+- **Engine:** Studio (the Rubber Band Library, the default: cleanest sound,
+  most accurate formants, best on guitar bends and vibrato, 64 ms delay),
+  Smooth (Signalsmith Stretch), Tight (Signalsmith with a shorter window) or
+  Basic (SloMo's own simpler shifter). Applies to all tabs.
 - **Speed:** 25% to 200% without changing the pitch.
 - **Loops:** set A and B points (buttons, drag on the timeline, or nudge), and
   save as many named loops per song as you like. Zoom the timeline (+/−,
@@ -90,6 +91,12 @@ artist and song name to lrclib.net. Everything else stays in your browser.
 
 ## How it works
 
+- `vendor/rubberband/`: the [Rubber Band Library](https://breakfastquay.com/rubberband/)
+  by Breakfast Quay, compiled to WebAssembly by Dani Biro
+  ([rubberband-wasm](https://github.com/Daninet/rubberband-wasm)), used by the
+  Studio engine through `src/dsp/rubberband-worklet.js`. It is licensed under
+  the GNU GPL v2 (see `vendor/rubberband/LICENSE`): if you share SloMo with
+  others, it has to be under the GPL too, with its source code available.
 - `vendor/signalsmith-stretch/`: [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/)
   by Geraint Luff / Signalsmith Audio (MIT licence), the main pitch and formant
   engine. It runs as WebAssembly on Chrome's audio thread and adds about 120 ms

@@ -27,6 +27,8 @@
   }
 
   const SIGNALSMITH_URL = chrome.runtime.getURL('vendor/signalsmith-stretch/SignalsmithStretch.mjs');
+  const RUBBERBAND_URL = chrome.runtime.getURL('src/dsp/rubberband-worklet.js');
+  const RUBBERBAND_WASM_URL = chrome.runtime.getURL('vendor/rubberband/rubberband.wasm');
 
   const withTimeout = (promise, ms) =>
     Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), ms))]);
@@ -46,7 +48,9 @@
       // which engine the user picked: 'smooth' (Signalsmith, default),
       // 'tight' (Signalsmith with a short window: better on vibrato and fast
       // notes, less delay) or 'basic' (SloMo's own shifter)
-      this.choice = 'smooth';
+      this.choice = 'studio';
+      this.rbNode = undefined; // Rubber Band node, once tried (null if it can't load)
+      this.rbLatency = 0.064;
       this.ss = undefined; // Signalsmith node, once tried (null if it can't load)
       this.ssBlock = 0;
       this.ssLatency = 0.12;
@@ -91,8 +95,11 @@
     async useChoice() {
       const want = this.choice;
       let node, mode, latency;
-      if (want !== 'basic' && this.ss === undefined) this.ss = await this.trySignalsmith();
-      if (want !== 'basic' && this.ss) {
+      if (want === 'studio' && this.rbNode === undefined) this.rbNode = await this.tryRubberBand();
+      if (want !== 'basic' && (want !== 'studio' || !this.rbNode) && this.ss === undefined) this.ss = await this.trySignalsmith();
+      if (want === 'studio' && this.rbNode) {
+        node = this.rbNode; mode = 'rubberband'; latency = this.rbLatency;
+      } else if (want !== 'basic' && this.ss) {
         const blockMs = want === 'tight' ? 50 : 0;
         if (this.ssBlock !== blockMs) {
           try {
@@ -119,7 +126,7 @@
     }
 
     setChoice(choice) {
-      if (!['smooth', 'tight', 'basic'].includes(choice) || choice === this.choice) return this.switching;
+      if (!['studio', 'smooth', 'tight', 'basic'].includes(choice) || choice === this.choice) return this.switching;
       this.choice = choice;
       if (!this.setupPromise) return this.switching;
       this.switching = this.switching.then(() => this.setupPromise).then(() => this.useChoice()).catch(() => {});
@@ -138,6 +145,30 @@
           outputChannelCount: [2],
         }), 4000);
         this.ssLatency = await withTimeout(node.latency(), 2000).catch(() => 0.12);
+        return node;
+      } catch {
+        return null;
+      }
+    }
+
+    // Rubber Band Library (GPL): studio-grade pitch shifting with formant
+    // preservation, best on guitar bends and vibrato. Needs WebAssembly.
+    async tryRubberBand() {
+      try {
+        await withTimeout(this.ctx.audioWorklet.addModule(RUBBERBAND_URL), 4000);
+        const wasm = await (await fetch(RUBBERBAND_WASM_URL)).arrayBuffer();
+        const node = new AudioWorkletNode(this.ctx, 'slomo-rubberband', {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          outputChannelCount: [2],
+          processorOptions: { wasm },
+        });
+        const reply = await withTimeout(new Promise((resolve) => {
+          node.port.onmessage = (e) => { if (e.data && (e.data.ready || e.data.error)) resolve(e.data); };
+        }), 4000);
+        if (!reply.ready) throw new Error(reply.error);
+        node.port.onmessage = null;
+        this.rbLatency = reply.latency;
         return node;
       } catch {
         return null;
@@ -236,7 +267,10 @@
 
     applyPitch() {
       if (!this.ctx || !this.shifter) return;
-      if (this.mode === 'signalsmith') {
+      if (this.mode === 'rubberband') {
+        const { semitones, formantOn, formant } = this.pitch;
+        this.shifter.port.postMessage({ pitch: Math.pow(2, semitones / 12), formantOn, formant: Math.pow(2, formant / 12) });
+      } else if (this.mode === 'signalsmith') {
         const { semitones, formantOn, formant } = this.pitch;
         this.shifter.schedule({
           semitones,
