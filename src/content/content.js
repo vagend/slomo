@@ -60,6 +60,19 @@
     // route the sound through SloMo (if it isn't yet) and get it as a stream
     recordAudio: async () => {
       if (!media) return { problem: 'There is no video playing on this page.' };
+      // Sound already going through SloMo: record it as you hear it.
+      if (engine.isAttached(media)) {
+        await applyAudio();
+        return { stream: engine.recordStream() };
+      }
+      // Nothing to change in the sound: just copy it. This also works when
+      // something else on the page (or another extension) holds the sound.
+      if (!pitchChanged() && eqIsFlat() && !(s.speed !== 1 && engine.wantsStudio())) {
+        try {
+          const tracks = media.captureStream().getAudioTracks();
+          if (tracks.length) return { stream: new MediaStream(tracks) };
+        } catch { /* fall through */ }
+      }
       const problem = await engine.attach(media);
       if (problem) return { problem };
       await applyAudio();
