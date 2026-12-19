@@ -142,8 +142,21 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
   border-radius: 6px;
   margin: 6px 0 12px;
   cursor: pointer;
+  overflow: visible;
   touch-action: none;
 }
+.zoom-bar { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+.zoom-bar button { font-size: 12px; padding: 3px 8px; white-space: nowrap; }
+.zoom-bar #zoomIn, .zoom-bar #zoomOut { width: 28px; padding: 3px 0; font-size: 15px; line-height: 1; }
+.zoom-bar span { margin-left: auto; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ticks { position: absolute; inset: 0; pointer-events: none; }
+.tick { position: absolute; top: 0; height: 7px; width: 1px; background: var(--muted); opacity: 0.6; }
+.tick.major { height: 12px; opacity: 0.9; }
+.tick span { position: absolute; top: 12px; left: 3px; font-size: 9px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.overview { position: relative; height: 10px; margin: -8px 0 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; cursor: grab; touch-action: none; }
+.ov-region { position: absolute; top: 0; bottom: 0; background: var(--loop); pointer-events: none; }
+.ov-playhead { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text); pointer-events: none; }
+.ov-view { position: absolute; top: -2px; bottom: -2px; border: 2px solid var(--accent); border-radius: 3px; min-width: 6px; pointer-events: none; box-sizing: border-box; }
 .region { position: absolute; top: 0; bottom: 0; background: var(--loop); pointer-events: none; }
 .playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); pointer-events: none; }
 .handle {
@@ -235,15 +248,25 @@ textarea { width: 100%; resize: vertical; font-size: 13px; }
 .line-list li.tap { outline: 2px solid var(--accent); background: var(--accent-soft); }
 
 #presetButtons { margin: 0 0 10px; }
-#presetButtons .metal-btn { font-family: "Impact", "Arial Black", sans-serif; letter-spacing: 0.03em; }
-#presetButtons .poster-btn { text-transform: uppercase; letter-spacing: 0.05em; }
+#lyricsLook h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 14px 0 6px; }
+.chip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.chip-grid button { font-size: 12px; padding: 6px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip-grid button.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.font-grid button { font-size: 13.5px; padding: 7px 3px; line-height: 1.1; position: relative; }
+.font-grid button .remove { position: absolute; top: 1px; right: 4px; font-family: system-ui, sans-serif; font-size: 12px; opacity: 0.6; }
+.font-grid button .remove:hover { opacity: 1; }
+.color-row { display: flex; gap: 16px; font-size: 13px; margin-bottom: 4px; }
+.color-row label { display: flex; align-items: center; gap: 6px; }
+.color-row input[type=color] { width: 36px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
 .seg { display: flex; margin-top: 8px; }
 .seg button { flex: 1; border-radius: 0; font-size: 12px; }
 .seg button:first-child { border-radius: 7px 0 0 7px; }
 .seg button:last-child { border-radius: 0 7px 7px 0; }
 .seg button + button { border-left: none; }
+.engine-row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
+.engine-row .seg { margin-top: 0; }
 .seg button.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-soft); }
-.checks { display: flex; gap: 14px; margin-top: 8px; font-size: 13px; }
+.checks { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; font-size: 13px; }
 .checks .check { display: flex; align-items: center; gap: 5px; cursor: pointer; }
 .checks input { accent-color: var(--accent); }
 #presetButtons { gap: 4px; }

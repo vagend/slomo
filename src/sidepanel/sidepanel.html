@@ -69,6 +69,14 @@
         <input id="formant" type="range" min="-12" max="12" step="0.5" value="0" aria-label="Formant">
         <output id="formantValue">Natural</output>
       </div>
+      <div class="engine-row" title="Smooth: richest sound. Tight: shorter window, better on vibrato, fast notes and drums, and less delay. Basic: SloMo's own simpler shifter.">
+        <span>Engine</span>
+        <div class="seg" id="engineButtons">
+          <button data-engine="smooth">Smooth</button>
+          <button data-engine="tight">Tight</button>
+          <button data-engine="basic">Basic</button>
+        </div>
+      </div>
     </section>
 
     <section>
@@ -98,11 +106,24 @@
           <span>Loop on</span>
         </label>
       </div>
-      <div id="timeline" class="timeline" title="Click to jump. Drag A and B to set the loop.">
+      <div class="zoom-bar">
+        <button id="zoomOut" aria-label="Zoom out" title="Zoom out">&minus;</button>
+        <button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+        <button id="zoomLoop" title="Zoom in on the loop">Fit loop</button>
+        <button id="zoomAll" title="Show the whole song">Whole</button>
+        <span id="zoomInfo" class="muted small"></span>
+      </div>
+      <div id="timeline" class="timeline" title="Click to jump. Drag A and B to set the loop. Scroll to zoom, Shift+scroll to move.">
+        <div id="ticks" class="ticks"></div>
         <div id="region" class="region"></div>
         <div id="playhead" class="playhead"></div>
         <div id="handleA" class="handle" data-which="a">A</div>
         <div id="handleB" class="handle" data-which="b">B</div>
+      </div>
+      <div id="overview" class="overview" title="The whole song. Drag the box to move around." hidden>
+        <div id="ovRegion" class="ov-region"></div>
+        <div id="ovPlayhead" class="ov-playhead"></div>
+        <div id="ovView" class="ov-view"></div>
       </div>
       <div class="ab-rows">
         <div class="ab-row">
@@ -224,25 +245,43 @@
       <ol id="lineList" class="line-list"></ol>
     </section>
 
-    <section>
-      <div class="section-head"><h2>Look</h2></div>
-      <div class="presets" id="presetButtons">
-        <button data-preset="clean">Clean</button>
-        <button data-preset="karaoke">Karaoke</button>
-        <button data-preset="boxed">Boxed</button>
-        <button data-preset="metal" class="metal-btn">Metal</button>
-        <button data-preset="poster" class="poster-btn">Poster</button>
+    <section id="lyricsLook">
+      <div class="section-head"><h2>Look</h2><button id="lookReset" class="link">Reset</button></div>
+      <h3>Quick looks</h3>
+      <div class="chip-grid" id="lookButtons"></div>
+
+      <h3>Font</h3>
+      <div class="chip-grid font-grid" id="fontButtons"></div>
+      <div class="row-actions">
+        <button id="addFont">Add your own font&hellip;</button>
+        <input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden>
       </div>
-      <label class="slider-row"><span>Size</span><input id="lyrSize" type="range" min="50" max="200" step="5" value="100"><output id="lyrSizeValue">100%</output></label>
-      <label class="slider-row"><span>Dim video</span><input id="lyrDim" type="range" min="0" max="85" step="5" value="0"><output id="lyrDimValue">0%</output></label>
+      <p id="fontStatus" class="muted small" hidden></p>
+
+      <h3>Animation</h3>
+      <div class="chip-grid" id="animButtons"></div>
+
+      <h3>Size and place</h3>
+      <label class="slider-row"><span>Size</span><input id="lyrSize" type="range" min="3" max="14" step="0.5" value="7"><output id="lyrSizeValue">7%</output></label>
       <div class="seg" id="posButtons">
         <button data-pos="top">Top</button>
         <button data-pos="middle">Middle</button>
         <button data-pos="bottom">Bottom</button>
       </div>
+
+      <h3>Colour</h3>
+      <div class="color-row">
+        <label>Text <input id="lyrColor" type="color" value="#f1e9dc"></label>
+        <label>Glow <input id="lyrGlowColor" type="color" value="#ff2a1a"></label>
+      </div>
+      <label class="slider-row"><span>Glow</span><input id="lyrGlow" type="range" min="0" max="1.5" step="0.05" value="0.6"><output id="lyrGlowValue">60%</output></label>
+      <label class="slider-row"><span>Dim video</span><input id="lyrDim" type="range" min="0" max="85" step="5" value="0"><output id="lyrDimValue">0%</output></label>
       <div class="checks">
-        <label class="check"><input id="lyrNext" type="checkbox" checked> Show next line</label>
-        <label class="check"><input id="lyrCaps" type="checkbox"> ALL CAPS</label>
+        <label class="check"><input id="lyrOutline" type="checkbox" checked> Outline</label>
+        <label class="check"><input id="lyrCaps" type="checkbox" checked> ALL CAPS</label>
+        <label class="check"><input id="lyrChrome" type="checkbox"> Chrome metal</label>
+        <label class="check"><input id="lyrShake" type="checkbox" checked> Shake on slam</label>
+        <label class="check"><input id="lyrNext" type="checkbox"> Show next line</label>
       </div>
     </section>
   </main>
@@ -253,6 +292,7 @@
     <div id="version" class="version"></div>
   </footer>
 
+  <script src="../shared/lyric-looks.js"></script>
   <script type="module" src="sidepanel.js"></script>
   <script type="module" src="lyrics-panel.js"></script>
 </body>

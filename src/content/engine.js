@@ -43,6 +43,16 @@
       this.mode = null;
       this.setupPromise = null;
       this.latency = 0; // seconds of delay the pitch shifter adds
+      // which engine the user picked: 'smooth' (Signalsmith, default),
+      // 'tight' (Signalsmith with a short window: better on vibrato and fast
+      // notes, less delay) or 'basic' (SloMo's own shifter)
+      this.choice = 'smooth';
+      this.ss = undefined; // Signalsmith node, once tried (null if it can't load)
+      this.ssBlock = 0;
+      this.ssLatency = 0.12;
+      this.own = null; // { node, mode, latency } for SloMo's own shifter
+      this.shifter = null;
+      this.switching = Promise.resolve();
     }
 
     // How far the sound lags the picture right now.
@@ -73,9 +83,47 @@
       this.mid.connect(this.high);
       this.high.connect(ctx.destination);
 
-      this.shifter = (await this.trySignalsmith()) || (await this.tryOwnWorklet()) || this.ownScriptProcessor();
+      await this.useChoice();
+    }
+
+    // Pick the engine for this.choice, falling back to our own if
+    // Signalsmith can't load on this site.
+    async useChoice() {
+      const want = this.choice;
+      let node, mode, latency;
+      if (want !== 'basic' && this.ss === undefined) this.ss = await this.trySignalsmith();
+      if (want !== 'basic' && this.ss) {
+        const blockMs = want === 'tight' ? 50 : 0;
+        if (this.ssBlock !== blockMs) {
+          try {
+            await withTimeout(Promise.resolve(this.ss.configure({ blockMs, preset: 'default' })), 2000);
+            this.ssLatency = await withTimeout(this.ss.latency(), 2000);
+          } catch { /* keep the old latency estimate */ }
+          this.ssBlock = blockMs;
+        }
+        node = this.ss; mode = 'signalsmith'; latency = this.ssLatency;
+      } else {
+        if (!this.own) this.own = (await this.tryOwnWorklet()) || this.ownScriptProcessor();
+        ({ node, mode, latency } = this.own);
+      }
+      if (this.shifter && this.shifter !== node) {
+        this.input.disconnect();
+        this.shifter.disconnect();
+        if (this.shifter === this.ss) this.ss.schedule({ active: false });
+      }
+      this.shifter = node;
+      this.mode = mode;
+      this.latency = latency;
       this.applyPitch();
       this.route();
+    }
+
+    setChoice(choice) {
+      if (!['smooth', 'tight', 'basic'].includes(choice) || choice === this.choice) return this.switching;
+      this.choice = choice;
+      if (!this.setupPromise) return this.switching;
+      this.switching = this.switching.then(() => this.setupPromise).then(() => this.useChoice()).catch(() => {});
+      return this.switching;
     }
 
     // Signalsmith Stretch (MIT licence): high-quality pitch shifting with
@@ -89,8 +137,7 @@
           numberOfOutputs: 1,
           outputChannelCount: [2],
         }), 4000);
-        this.mode = 'signalsmith';
-        this.latency = await withTimeout(node.latency(), 2000).catch(() => 0.12);
+        this.ssLatency = await withTimeout(node.latency(), 2000).catch(() => 0.12);
         return node;
       } catch {
         return null;
@@ -106,9 +153,7 @@
           numberOfOutputs: 1,
           outputChannelCount: [2],
         });
-        this.mode = 'worklet';
-        this.latency = 1536 / this.ctx.sampleRate;
-        return node;
+        return { node, mode: 'worklet', latency: 1536 / this.ctx.sampleRate };
       } catch {
         return null;
       }
@@ -126,9 +171,7 @@
           shifters[c].process(src, outBuf.getChannelData(c), ratio, formantRatio);
         }
       };
-      this.mode = 'script';
-      this.latency = (1536 + 2048) / this.ctx.sampleRate;
-      return node;
+      return { node, mode: 'script', latency: (1536 + 2048) / this.ctx.sampleRate };
     }
 
     // Returns null on success or a message saying why it can't work.
@@ -174,7 +217,7 @@
     }
 
     route() {
-      if (!this.ctx) return;
+      if (!this.ctx || !this.shifter) return;
       this.input.disconnect();
       this.shifter.disconnect();
       if (this.bypassed) {
@@ -192,7 +235,7 @@
     }
 
     applyPitch() {
-      if (!this.ctx) return;
+      if (!this.ctx || !this.shifter) return;
       if (this.mode === 'signalsmith') {
         const { semitones, formantOn, formant } = this.pitch;
         this.shifter.schedule({

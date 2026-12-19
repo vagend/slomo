@@ -209,7 +209,10 @@
     applyAll();
     emit('power');
   }
-  chrome.storage.local.get('enabled').then((got) => setEnabled(got.enabled !== false), () => {});
+  chrome.storage.local.get(['enabled', 'engineChoice']).then((got) => {
+    if (got.engineChoice) engine.setChoice(got.engineChoice);
+    setEnabled(got.enabled !== false);
+  }, () => {});
 
   // When SloMo is reloaded, updated or removed, this copy of the script is cut
   // off from it: it can't hear the power switch any more. Put the video back
@@ -226,6 +229,7 @@
   }, 1000);
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.enabled) setEnabled(changes.enabled.newValue !== false);
+    if (area === 'local' && changes.engineChoice) engine.setChoice(changes.engineChoice.newValue);
   });
 
   async function applyAll() {
@@ -316,6 +320,7 @@
         blocked: KS.blockedReason(media),
         active: engine.isAttached(media),
         mode: engine.mode,
+        choice: engine.choice,
       },
       ...Object.fromEntries(Object.entries(KS.page.extraState).map(([k, fn]) => [k, fn()])),
     };

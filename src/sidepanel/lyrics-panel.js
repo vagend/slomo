@@ -16,8 +16,9 @@ let showFind = false; // "Find other" / "Edit" opened while lyrics exist
 let showPaste = false;
 let renderedList = '';
 
-const DEFAULT_STYLE = { show: true, preset: 'clean', size: 100, position: 'bottom', showNext: true, caps: false, dim: 0 };
+const { FONTS, ANIMS, DEFAULT_STYLE, LOOKS } = globalThis.SloMoLooks;
 let style = { ...DEFAULT_STYLE };
+let customFonts = []; // names of fonts you added
 
 const send = (msg) => panel().send(msg);
 
@@ -321,31 +322,171 @@ $('offsetReset').addEventListener('click', () => send({ type: 'lyricsOffset', va
 
 // ---------- look ----------
 
+const readStyle = (saved) => (saved && saved.styleVersion === DEFAULT_STYLE.styleVersion
+  ? { ...DEFAULT_STYLE, ...saved } : { ...DEFAULT_STYLE, show: saved ? saved.show !== false : true });
+
+// Show each font button in its own font.
+const panelFonts = {};
+function previewFont(name) {
+  if (panelFonts[name]) return;
+  const f = FONTS.find((x) => x.name === name);
+  const bytes = f
+    ? fetch(chrome.runtime.getURL(f.file)).then((r) => r.arrayBuffer())
+    : chrome.storage.local.get('lyricsFont:' + name).then((got) => b64ToBytes(got['lyricsFont:' + name]));
+  panelFonts[name] = bytes
+    .then((buf) => new FontFace(`SloMo ${name}`, buf, f && f.variable ? { weight: '100 900' } : {}).load())
+    .then((face) => document.fonts.add(face))
+    .catch(() => {});
+}
+
+function b64ToBytes(b64) {
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
+}
+function bytesToB64(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+function buildButtons() {
+  $('lookButtons').replaceChildren(...LOOKS.map((look) => {
+    const b = document.createElement('button');
+    b.textContent = look.name;
+    b.dataset.look = look.name;
+    previewFont(look.set.font);
+    b.style.fontFamily = `"SloMo ${look.set.font}", system-ui, sans-serif`;
+    b.style.fontSize = '15px';
+    b.addEventListener('click', () => setStyle({ ...look.set }));
+    return b;
+  }));
+  const fontButton = (name, label, custom) => {
+    const b = document.createElement('button');
+    b.dataset.font = name;
+    b.title = label;
+    const text = document.createElement('span');
+    text.textContent = label;
+    b.append(text);
+    const f = FONTS.find((x) => x.name === name);
+    b.style.fontFamily = `"SloMo ${name}", system-ui, sans-serif`;
+    if (f && f.weight) b.style.fontWeight = f.weight;
+    previewFont(name);
+    if (custom) {
+      const x = document.createElement('span');
+      x.className = 'remove';
+      x.textContent = '\u00d7';
+      x.title = `Remove ${name}`;
+      x.addEventListener('click', (e) => { e.stopPropagation(); removeFont(name); });
+      b.append(x);
+    }
+    b.addEventListener('click', () => setStyle({ font: name }));
+    return b;
+  };
+  $('fontButtons').replaceChildren(
+    ...FONTS.map((f) => fontButton(f.name, f.label || f.name, false)),
+    ...customFonts.map((name) => fontButton(name, name, true)),
+  );
+  $('animButtons').replaceChildren(...ANIMS.map(([id, label]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.dataset.anim = id;
+    b.addEventListener('click', () => setStyle({ anim: id }));
+    return b;
+  }));
+  showStyle();
+}
+
 function showStyle() {
   $('lyricsShow').checked = style.show;
-  for (const b of document.querySelectorAll('[data-preset]')) b.classList.toggle('on', b.dataset.preset === style.preset);
+  const lookOn = LOOKS.find((l) => Object.entries(l.set).every(([k, v]) => style[k] === v));
+  for (const b of document.querySelectorAll('[data-look]')) b.classList.toggle('on', !!lookOn && b.dataset.look === lookOn.name);
+  for (const b of document.querySelectorAll('[data-font]')) b.classList.toggle('on', b.dataset.font === style.font);
+  for (const b of document.querySelectorAll('[data-anim]')) b.classList.toggle('on', b.dataset.anim === style.anim);
   for (const b of document.querySelectorAll('[data-pos]')) b.classList.toggle('on', b.dataset.pos === style.position);
   panel().setValue($('lyrSize'), style.size);
   $('lyrSizeValue').textContent = `${style.size}%`;
   panel().setValue($('lyrDim'), style.dim);
   $('lyrDimValue').textContent = `${style.dim}%`;
-  $('lyrNext').checked = style.showNext;
+  panel().setValue($('lyrGlow'), style.glow);
+  $('lyrGlowValue').textContent = `${Math.round(style.glow * 100)}%`;
+  if (document.activeElement !== $('lyrColor')) $('lyrColor').value = style.color;
+  if (document.activeElement !== $('lyrGlowColor')) $('lyrGlowColor').value = style.glowColor;
+  $('lyrOutline').checked = style.outline;
   $('lyrCaps').checked = style.caps;
+  $('lyrChrome').checked = style.chrome;
+  $('lyrShake').checked = style.shake;
+  $('lyrShake').disabled = style.anim !== 'slam';
+  $('lyrNext').checked = style.showNext;
 }
+
+let saveTimer = null;
 function setStyle(patch) {
   style = { ...style, ...patch };
   showStyle();
-  chrome.storage.local.set({ lyricsStyle: style });
+  // colour pickers and sliders fire many times a second: save at most ~12x/s
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => chrome.storage.local.set({ lyricsStyle: style }), 80);
 }
-chrome.storage.local.get('lyricsStyle').then((got) => {
-  style = { ...DEFAULT_STYLE, ...(got.lyricsStyle || {}) };
-  showStyle();
+
+chrome.storage.local.get(['lyricsStyle', 'lyricsFonts']).then((got) => {
+  style = readStyle(got.lyricsStyle);
+  customFonts = got.lyricsFonts || [];
+  buildButtons();
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local') return;
+  if (changes.lyricsFonts) { customFonts = changes.lyricsFonts.newValue || []; buildButtons(); }
 });
 
+// ---------- your own fonts ----------
+
+function fontStatus(text) {
+  $('fontStatus').hidden = !text;
+  $('fontStatus').textContent = text || '';
+}
+
+$('addFont').addEventListener('click', () => $('fontFile').click());
+$('fontFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const name = file.name.replace(/\.(ttf|otf|woff2?)$/i, '').replace(/[^\w \-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'My font';
+  try {
+    const buf = await file.arrayBuffer();
+    if (buf.byteLength > 8 * 1024 * 1024) throw new Error('That font file is over 8 MB.');
+    // check it's really a font before keeping it
+    await new FontFace(`SloMo ${name}`, buf).load().then((face) => document.fonts.add(face));
+    panelFonts[name] = Promise.resolve();
+    await chrome.storage.local.set({
+      ['lyricsFont:' + name]: bytesToB64(buf),
+      lyricsFonts: [...customFonts.filter((n) => n !== name), name],
+    });
+    setStyle({ font: name });
+    fontStatus(`Added "${name}".`);
+  } catch (err) {
+    fontStatus(err && err.message && err.message.includes('8 MB') ? err.message : 'That file could not be read as a font. Try a .ttf, .otf or .woff file.');
+  }
+});
+
+async function removeFont(name) {
+  await chrome.storage.local.remove('lyricsFont:' + name);
+  await chrome.storage.local.set({ lyricsFonts: customFonts.filter((n) => n !== name) });
+  if (style.font === name) setStyle({ font: DEFAULT_STYLE.font });
+  fontStatus(`Removed "${name}".`);
+}
+
+// ---------- look controls ----------
+
 $('lyricsShow').addEventListener('change', (e) => setStyle({ show: e.target.checked }));
-for (const b of document.querySelectorAll('[data-preset]')) b.addEventListener('click', () => setStyle({ preset: b.dataset.preset }));
+$('lookReset').addEventListener('click', () => setStyle({ ...DEFAULT_STYLE, show: style.show }));
 for (const b of document.querySelectorAll('[data-pos]')) b.addEventListener('click', () => setStyle({ position: b.dataset.pos }));
-$('lyrSize').addEventListener('input', (e) => setStyle({ size: Number(e.target.value) }));
+$('lyrSize').addEventListener('input', (e) => { setStyle({ size: Number(e.target.value) }); });
 $('lyrDim').addEventListener('input', (e) => setStyle({ dim: Number(e.target.value) }));
-$('lyrNext').addEventListener('change', (e) => setStyle({ showNext: e.target.checked }));
+$('lyrGlow').addEventListener('input', (e) => setStyle({ glow: Number(e.target.value) }));
+$('lyrColor').addEventListener('input', (e) => setStyle({ color: e.target.value }));
+$('lyrGlowColor').addEventListener('input', (e) => setStyle({ glowColor: e.target.value }));
+$('lyrOutline').addEventListener('change', (e) => setStyle({ outline: e.target.checked }));
 $('lyrCaps').addEventListener('change', (e) => setStyle({ caps: e.target.checked }));
+$('lyrChrome').addEventListener('change', (e) => setStyle({ chrome: e.target.checked }));
+$('lyrShake').addEventListener('change', (e) => setStyle({ shake: e.target.checked }));
+$('lyrNext').addEventListener('change', (e) => setStyle({ showNext: e.target.checked }));

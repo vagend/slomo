@@ -3,7 +3,7 @@
 A Chrome extension for practicing music. Change the pitch and speed of any song
 or video, loop the hard parts, and shape the sound with an EQ.
 
-## What it does (version 0.4)
+## What it does (version 0.5)
 
 - **Power switch:** turn SloMo off in every tab with one click (top of the
   side panel). Videos then play with their original pitch, speed and sound;
@@ -16,9 +16,15 @@ or video, loop the hard parts, and shape the sound with an EQ.
 - **Formant:** change the tone of voices and instruments (brighter or darker)
   without changing the pitch. 0 = natural. Untick the box to bypass it, so the
   tone moves with the pitch as in a classic pitch shifter.
+- **Engine:** Smooth (Signalsmith Stretch, the default), Tight (the same
+  engine with a shorter window: better on vibrato, fast notes and drums, and
+  less delay) or Basic (SloMo's own simpler shifter). Applies to all tabs.
 - **Speed:** 25% to 200% without changing the pitch.
-- **Loops:** set A and B points (buttons, drag on the timeline, or nudge by
-  0.1 s), and save as many named loops per song as you like.
+- **Loops:** set A and B points (buttons, drag on the timeline, or nudge), and
+  save as many named loops per song as you like. Zoom the timeline (+/−,
+  "Fit loop", or scroll on it; Shift+scroll moves along) down to a 1-second
+  window to set the points to the hundredth of a second. A strip under the
+  zoomed timeline shows the whole song; drag its box to move around.
 - **Equalizer:** bass, mid and treble, ±12 dB.
 - **Lyrics on the video** (Lyrics tab):
   - Find synced lyrics on [LRCLIB](https://lrclib.net), a free lyrics
@@ -27,10 +33,16 @@ or video, loop the hard parts, and shape the sound with an EQ.
     Space as each line starts to sync them. Backspace undoes a tap.
   - Nudge all lines earlier or later, re-sync parts, and save the result as an
     `.lrc` file.
-  - Five looks (Clean, Karaoke, Boxed, Metal, Poster), size, position, next
-    line, all caps, and a "dim video" slider for a lyric-video look. Works in
-    YouTube fullscreen, follows speed and loops, and allows for the pitch
-    engine's delay.
+  - Lyric-video looks, as in the metal lyric video maker: 12 fonts (Metal
+    Mania, New Rocker, Blackletter, Pirata One, Grenze Gotisch, Nosifer,
+    Eater, Germania One, Cinzel, Black Ops One, Bebas Neue, Oswald) plus your
+    own .ttf/.otf/.woff fonts; animations (slam with screen shake, glitch, burn
+    in, shatter, word punch, typewriter, fade); text and glow colours, glow
+    amount, outline, ALL CAPS, chrome metal fill, size, position, next line,
+    and a "dim video" slider. Quick looks (Metal, Chrome, Gothic, Horror,
+    Poster, Karaoke, Clean) set several of these at once.
+  - Works in YouTube fullscreen, follows speed and loops, and allows for the
+    pitch engine's delay.
   - Lyrics are saved per song.
 - **Remembers each song:** pitch, speed, EQ and loops are saved per video or
   file and come back the next time you open it.
@@ -98,8 +110,9 @@ artist and song name to lrclib.net. Everything else stays in your browser.
   lyrics over the video.
 - `src/shared/lyrics-util.js`: LRC reading/writing, guessing artist and song
   from a title, LRCLIB search.
-- `fonts/`: Metal Mania and Bebas Neue (SIL Open Font License, see the OFL
-  files) for the Metal and Poster looks.
+- `src/shared/lyric-looks.js`: the lyric fonts, animations and quick looks.
+- `fonts/`: the 12 lyric fonts, all under the SIL Open Font License (see the
+  OFL files), from [Google Fonts](https://github.com/google/fonts).
 - `src/sidepanel/`: the side panel UI.
 - `src/player/`: the local file player.
 - `src/background/`: opens the side panel and handles keyboard shortcuts.
