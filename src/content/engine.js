@@ -228,7 +228,7 @@
         } catch {
           // an older copy of SloMo (from before an update) still holds this
           // video's sound
-          return 'SloMo was updated while this video was open. Reload this tab (Cmd+R, or F5 on Windows) to use pitch, EQ and recording again. If this still shows after reloading, another extension may be using this video\u2019s sound.';
+          return 'Something else is already using this video\u2019s sound, so SloMo can\u2019t change pitch or EQ, or record. On YouTube, turn off Stable Volume (gear icon on the video), and turn off any sound extensions (equalizers, volume boosters). Then reload this tab (F5 or Ctrl+R).';
         }
         source.connect(this.input);
         this.sources.set(media, source);
