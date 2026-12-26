@@ -3,7 +3,7 @@
 A Chrome extension for practicing music. Change the pitch and speed of any song
 or video, loop the hard parts, and shape the sound with an EQ.
 
-## What it does (version 0.8)
+## What it does (version 0.9)
 
 - **Power switch:** turn SloMo off in every tab with one click (top of the
   side panel). Videos then play with their original pitch, speed and sound;
@@ -37,6 +37,9 @@ or video, loop the hard parts, and shape the sound with an EQ.
     Space as each line starts to sync them. Backspace undoes a tap.
   - Nudge all lines earlier or later, re-sync parts, and save the result as an
     `.lrc` file.
+  - Change one line's time (nudge, type a time, or "Set to now" while it
+    plays). With "Move all later lines too" on, every later line moves by the
+    same amount, e.g. to fix everything after a solo in one go. Undo is there.
   - Lyric-video looks, as in the metal lyric video maker: 12 fonts (Metal
     Mania, New Rocker, Blackletter, Pirata One, Grenze Gotisch, Nosifer,
     Eater, Germania One, Cinzel, Black Ops One, Bebas Neue, Oswald) plus your

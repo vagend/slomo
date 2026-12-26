@@ -245,6 +245,15 @@ textarea { width: 100%; resize: vertical; font-size: 13px; }
 .line-list li:hover { background: var(--bg); }
 .line-list .lt { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; min-width: 42px; padding-top: 2px; }
 .line-list li.current { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.line-list li.sel { box-shadow: inset 3px 0 0 var(--accent); }
+.retime { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.retime-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.retime-line { flex: 1; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.retime-row { display: flex; gap: 6px; margin-bottom: 8px; }
+.retime-row button { flex: 1; font-size: 12px; padding: 5px 0; }
+.retime-row input { width: 76px; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
+.retime-ripple { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.retime-ripple input { accent-color: var(--accent); }
 .line-list li.tap { outline: 2px solid var(--accent); background: var(--accent-soft); }
 
 #presetButtons { margin: 0 0 10px; }

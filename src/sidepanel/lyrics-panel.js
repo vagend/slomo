@@ -11,6 +11,7 @@ let ly = null; // lyrics summary from the page
 let lines = []; // all lines (fetched when the version changes)
 let linesVersion = -1;
 let songKey = null;
+let editIndex = null; // the line being re-timed (Lines list)
 let guessedFor = null; // song the Find boxes were filled in for
 let showFind = false; // "Find other" / "Edit" opened while lyrics exist
 let showPaste = false;
@@ -41,6 +42,7 @@ window.addEventListener('slomo-state', (e) => {
   }
   if (st.key !== songKey) {
     songKey = st.key;
+    editIndex = null;
     showFind = showPaste = false;
     $('findResults').textContent = '';
     $('findStatus').hidden = true;
@@ -115,10 +117,47 @@ function render(st) {
 
   // lines
   $('lyricsLines').hidden = !has;
-  $('linesHint').textContent = tapping ? 'Click a line to sync from there' : 'Click a line to jump there';
+  $('linesHint').textContent = tapping ? 'Click a line to sync from there' : 'Click a line to jump there and change its time';
   renderLines();
   highlightLines(st);
+  showRetime();
 }
+
+// ---------- changing one line's time ----------
+
+
+// "1:23.45", "83.4" -> seconds
+function parseTime(text) {
+  const m = String(text).trim().match(/^(?:(\d+):)?(\d+(?:[.,]\d*)?)$/);
+  if (!m) return null;
+  return (m[1] ? Number(m[1]) * 60 : 0) + Number(m[2].replace(',', '.'));
+}
+
+function showRetime() {
+  const box = $('retime');
+  const line = editIndex != null && ly && ly.tapIndex == null ? lines[editIndex] : null;
+  box.hidden = !line;
+  if (!line) return;
+  $('retimeLine').textContent = `Line ${editIndex + 1}: ${line.text || '\u266A'}`;
+  if (document.activeElement !== $('retimeTime')) $('retimeTime').value = line.t == null ? '' : fmt(line.t);
+  for (const b of document.querySelectorAll('[data-retime]')) b.disabled = line.t == null;
+  $('retimeUndo').disabled = !ly.canUndoRetime;
+}
+
+const retime = (fields) => editIndex != null && send({ type: 'lyricsRetime', index: editIndex, ripple: $('retimeRipple').checked, ...fields });
+for (const b of document.querySelectorAll('[data-retime]')) b.addEventListener('click', () => retime({ delta: Number(b.dataset.retime) }));
+$('retimeNow').addEventListener('click', () => retime({ t: 'now' }));
+$('retimeUndo').addEventListener('click', () => send({ type: 'lyricsRetimeUndo' }));
+$('retimeClose').addEventListener('click', () => { editIndex = null; showRetime(); lastHighlight = null; highlightLines(); });
+$('retimeTime').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') e.target.blur();
+  if (e.key === 'Escape') { e.target.value = ''; e.target.blur(); }
+});
+$('retimeTime').addEventListener('change', (e) => {
+  const t = parseTime(e.target.value);
+  if (t != null) retime({ t });
+  else showRetime();
+});
 
 function renderLines() {
   const key = `${linesVersion}:${songKey}`;
@@ -137,8 +176,11 @@ function renderLines() {
     text.textContent = line.text || '\u266A';
     li.append(time, text);
     li.addEventListener('click', () => {
-      if (ly.tapIndex != null) send({ type: 'lyricsSyncFrom', index: i });
-      else if (line.t != null) send({ type: 'transport', action: 'seek', value: line.t + (ly.offset || 0) });
+      if (ly.tapIndex != null) { send({ type: 'lyricsSyncFrom', index: i }); return; }
+      editIndex = i;
+      showRetime();
+      // jump a moment before the line so you hear it come in
+      if (lines[i].t != null) send({ type: 'transport', action: 'seek', value: Math.max(0, lines[i].t + (ly.offset || 0) - 1) });
     });
     list.append(li);
   });
@@ -149,11 +191,12 @@ function highlightLines() {
   const list = $('lineList');
   const cur = ly.current;
   const tap = ly.tapIndex;
-  const sig = `${cur}:${tap}:${renderedList}`;
+  const sig = `${cur}:${tap}:${renderedList}:${editIndex}`;
   if (sig === lastHighlight) return;
   lastHighlight = sig;
   for (const li of list.children) {
     const i = Number(li.dataset.index);
+    li.classList.toggle('sel', i === editIndex);
     li.classList.toggle('current', i === cur && tap == null);
     li.classList.toggle('tap', i === tap);
   }

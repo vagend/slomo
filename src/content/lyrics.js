@@ -20,6 +20,7 @@
   let version = 0;
   let style = { ...DEFAULT_STYLE };
   let sendLines = false; // include all lines in the next state reply
+  let retimeUndo = null; // line times before the last timing edit
 
   const storageKey = () => 'lyrics:' + page.songKey();
 
@@ -150,6 +151,51 @@
       saveDoc();
     },
     lyricsStopSync: async () => { if (doc) { doc.tapIndex = null; saveDoc(); } },
+    // Change one line's time. ripple: move every later line by the same
+    // amount (keeps their spacing), e.g. after a solo where all are late.
+    // msg.t: a time in the lyrics' own time, or 'now' (what you hear now);
+    // or msg.delta: seconds to move by.
+    lyricsRetime: async (msg) => {
+      if (!doc) return;
+      const i = msg.index;
+      const line = doc.lines[i];
+      if (!line) return;
+      let target;
+      if (msg.t === 'now') {
+        const media = page.media();
+        if (!media) return;
+        target = media.currentTime - page.audioDelay() * (media.playbackRate || 1) - (doc.offset || 0);
+      } else if (typeof msg.t === 'number' && Number.isFinite(msg.t)) {
+        target = msg.t;
+      } else if (line.t != null && Number.isFinite(msg.delta)) {
+        target = line.t + msg.delta;
+      } else return;
+      // stay after the line before it (and, without ripple, before the one after)
+      let prev = null, next = null;
+      for (let j = i - 1; j >= 0 && prev == null; j--) prev = doc.lines[j].t;
+      for (let j = i + 1; j < doc.lines.length && next == null; j++) next = doc.lines[j].t;
+      target = Math.max(prev != null ? prev + 0.05 : 0, target);
+      if (!msg.ripple && next != null) target = Math.min(target, next - 0.05);
+      target = Math.round(target * 100) / 100;
+      retimeUndo = { key: docKey, times: doc.lines.map((l) => l.t) };
+      if (msg.ripple && line.t != null) {
+        const d = target - line.t;
+        for (let j = i; j < doc.lines.length; j++) {
+          if (doc.lines[j].t != null) doc.lines[j].t = Math.max(0, Math.round((doc.lines[j].t + d) * 100) / 100);
+        }
+      } else {
+        line.t = target;
+      }
+      sendLines = true;
+      saveDoc();
+    },
+    lyricsRetimeUndo: async () => {
+      if (!doc || !retimeUndo || retimeUndo.key !== docKey || retimeUndo.times.length !== doc.lines.length) return;
+      retimeUndo.times.forEach((t, j) => { doc.lines[j].t = t; });
+      retimeUndo = null;
+      sendLines = true;
+      saveDoc();
+    },
   });
 
   page.extraState.lyrics = () => {
@@ -165,6 +211,7 @@
       tapIndex: doc ? doc.tapIndex : null,
       current: doc ? lineAt(lyricTime()) : -1,
       mediaInfo: mediaInfo(),
+      canUndoRetime: !!(doc && retimeUndo && retimeUndo.key === docKey),
     };
     if (sendLines) {
       out.lines = doc ? doc.lines : [];

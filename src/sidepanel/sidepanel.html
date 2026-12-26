@@ -242,8 +242,26 @@
     </section>
 
     <section id="lyricsLines" hidden>
-      <div class="section-head"><h2>Lines</h2><span id="linesHint" class="muted small">Click a line to jump there</span></div>
+      <div class="section-head"><h2>Lines</h2><span id="linesHint" class="muted small">Click a line to jump there and change its time</span></div>
       <ol id="lineList" class="line-list"></ol>
+      <div id="retime" class="retime" hidden>
+        <div class="retime-head">
+          <span id="retimeLine" class="retime-line"></span>
+          <button id="retimeClose" class="link" aria-label="Close">Done</button>
+        </div>
+        <div class="retime-row">
+          <button data-retime="-0.5">&minus;0.5</button>
+          <button data-retime="-0.1">&minus;0.1</button>
+          <input id="retimeTime" type="text" inputmode="decimal" aria-label="Line time" spellcheck="false">
+          <button data-retime="0.1">+0.1</button>
+          <button data-retime="0.5">+0.5</button>
+        </div>
+        <div class="retime-row">
+          <button id="retimeNow" class="primary">Set to now</button>
+          <button id="retimeUndo">Undo</button>
+        </div>
+        <label class="check retime-ripple"><input id="retimeRipple" type="checkbox" checked> Move all later lines too</label>
+      </div>
     </section>
 
     <section id="lyricsLook">
